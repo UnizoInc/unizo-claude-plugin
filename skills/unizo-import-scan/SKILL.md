@@ -13,8 +13,9 @@ yet, say so and ask them to run one with the engine of their choice, then come b
 
 The flow is **orient → collect → map → look first → import → outcome → then the ordinary flow**.
 
-All Unizo calls go to the Unizo connector from the Claude directory. Its tools are named `mcp__claude_ai_Unizo__*`; use the Unizo tools
-that are present. Tool names below are given without the prefix. The tools may be
+All Unizo calls go to the Unizo connector from the Claude directory. Its tools are named `mcp__claude_ai_Unizo__*`
+(the prefix follows the connector's name, so it may differ slightly, for example `mcp__claude_ai_Unizo_2__*`); use
+the Unizo tools that are present. Tool names below are given without the prefix. The tools may be
 deferred: if so, load them with ToolSearch (for example `+unizo import_scan_findings`) before the first call. Never
 call a tool name you haven't seen listed or loaded.
 
