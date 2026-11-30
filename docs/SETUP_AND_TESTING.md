@@ -1,50 +1,39 @@
 # Unizo plugin: setup and testing guide
 
-This guide covers installing the Unizo plugin for Claude Code, connecting it to your organization's Unizo
-deployment (GCP or AWS), and testing it.
+This guide covers installing the Unizo plugin for Claude Code, connecting it to Unizo, and testing it.
 
 | If you are... | Read |
 |---|---|
-| A user connecting to your company's deployment | [1. Install](#1-install), [2. Configure](#2-configure), [3. Verify](#3-verify-the-setup) |
-| An administrator preparing a deployment | [4. Administrator setup](#4-administrator-setup) |
-| A developer or QA engineer testing the plugin | [5. Testing](#5-testing) |
-| Stuck | [6. Troubleshooting](#6-troubleshooting) |
+| A SaaS user | [1. Install](#1-install), [2. Connect](#2-connect-the-unizo-connector), [3. Verify](#3-verify-the-setup) |
+| An on-prem / air-gapped user, or the FDE setting one up | [2b. On-prem package](#2b-on-prem-package), [3. Verify](#3-verify-the-setup) |
+| A developer or QA engineer testing the plugin | [4. Testing](#4-testing) |
+| Stuck | [5. Troubleshooting](#5-troubleshooting) |
 
 ---
 
 ## How the plugin connects
 
 ```
-Claude Code
- └── unizo-cloud  (remote MCP server, HTTP + OAuth)  ──►  remote_mcp.url of the active environment
+SaaS:     Claude ──► Unizo connector (Claude directory) ──► https://app.unizo.ai/mcp (Unizo multi-tenant)
+               └── unizo plugin: commands, skills, agent (no MCP server of its own)
 
- <your environments.json>  ──►  /unizo:unizo-plugin-configure <environments.json> [<name>]
-                                 registers unizo-cloud for the environment you pick
+On-prem:  Claude ──► `unizo` MCP server in the on-prem plugin ZIP ──► https://<your Unizo>/mcp
+               └── same commands, skills, agent + .mcp.json with your URL and OAuth client ID
 ```
 
-- **`unizo-cloud`** is the remote Unizo MCP server, where every Unizo tool lives. The configure command registers it
-  in your Claude Code user config, and Claude Code signs you in to it with its own OAuth. Calls go straight from
-  Claude Code to the server.
-- The plugin ships **no MCP server, no hooks and no scripts**, and installs nothing: it's Markdown and JSON only.
-  The configure command has Claude run the `claude mcp` commands that register `unizo-cloud`.
-- **Environments** ([2.2](#22-environments-switching-between-deployments)) name the remote server URL and OAuth client ID
-  per deployment, so you can switch with one command.
-- **Commands:** `/unizo:unizo-plugin-configure` (pick or switch an environment, sign in, check the connection) and
-  `/unizo:unizo-queue` (work your review queue). **Skill:** `unizo-review-queue`, whose rules have Claude ask before
-  every write, preview before committing, and never move tickets. **Agent:** `exposure-triage`.
+- **SaaS:** every Unizo tool comes from the **Unizo connector in the Claude directory**. You connect it on claude.ai,
+  and Claude Code loads it when you're signed in with the same claude.ai account. Its tools are named
+  `mcp__claude_ai_Unizo__*`. The plugin declares **no MCP server, no hooks and no scripts**.
+- **On-prem / air-gapped:** a separate ZIP, built per customer by `packaging/build_onprem_plugin.py`, adds a `unizo`
+  MCP server with the customer's URL and OAuth client ID. Its tools are named `mcp__plugin_unizo_unizo__*`. Still no
+  hooks, scripts or secrets in the package.
+- **Commands:** `/unizo:unizo-queue` (work your review queue) and `/unizo:unizo-import-scan` (import a scan you
+  already ran). **Skills:** `unizo-review-queue` and `unizo-import-scan`, whose rules have Claude ask before every
+  write, preview before committing, and never move tickets. **Agent:** `exposure-triage`.
 
 ---
 
 ## 1. Install
-
-### Prerequisites
-
-| Requirement | Check |
-|---|---|
-| Claude Code | `claude --version` |
-| HTTPS access to your Unizo MCP server | Open the MCP URL from your environments file in a browser: an error such as `401` means it's reachable |
-
-### Install from the marketplace
 
 In Claude Code:
 
@@ -60,7 +49,7 @@ claude plugin marketplace add Unizo-CTEM/unizo-claude-plugin
 claude plugin install unizo@unizo
 ```
 
-### Install from a local folder (development, QA, air-gapped)
+From a local folder (development, QA):
 
 ```
 claude plugin marketplace add /path/to/unizo-claude-plugin
@@ -69,191 +58,87 @@ claude plugin install unizo@unizo
 
 ---
 
-## 2. Configure
+## 2. Connect the Unizo connector
 
-### 2.1 Guided setup
+1. On claude.ai, open **Settings → Connectors → Browse connectors**, find **Unizo**, and select **Connect**. Sign in
+   with your organization's Unizo account. On a Team or Enterprise plan, an owner may need to enable the connector
+   for the organization first.
+2. In Claude Code, sign in with the same claude.ai account (`/login`) and restart Claude Code.
+3. If `/mcp` shows the Unizo connector as needing authentication, open `/mcp` → Unizo → **Authenticate**.
 
-1. Get an environments file from your administrator ([4.2](#42-values-to-send-your-users)).
-2. Restart Claude Code, then run `/unizo:unizo-plugin-configure <path-to-environments.json>`.
-3. Pick an environment. The command registers `unizo-cloud` for it and asks you to restart.
-4. Restart Claude Code (`claude`, or `claude --continue` to keep the conversation), then run
-   `/unizo:unizo-plugin-configure` again with no arguments. Claude signs you in to `unizo-cloud`: it opens your
-   company's sign-in page in your default browser, Claude Code receives the callback on
-   `http://localhost:<port>/callback` once you sign in, and Claude checks the connection with `get_my_context`. On a
-   remote or SSH session, paste the callback page's address into the chat instead.
+To disconnect, remove the connector in claude.ai → Settings → Connectors.
 
-You can also sign in yourself: `/mcp` → `unizo-cloud` → **Authenticate**.
+---
 
-### 2.2 Environments: switching between deployments
+## 2b. On-prem package
+
+**FDE: build the ZIP.** From a checkout of this repo, with the customer's Unizo MCP URL and the OAuth client ID
+registered for Claude on their Unizo:
 
 ```
-/unizo:unizo-plugin-configure ~/acme-envs.json           # pick from the file, then restart
-/unizo:unizo-plugin-configure ~/acme-envs.json staging   # switch straight to staging, then restart
-/unizo:unizo-plugin-configure off                        # remove unizo-cloud, then restart
+python3 packaging/build_onprem_plugin.py --url https://unizo.acme.internal/mcp --client-id unizo-mcp-acme --customer acme
 ```
 
-From a terminal, the same registration by hand: `claude mcp add-json --scope user unizo-cloud '{"type":"http","url":"<url>","oauth":{"clientId":"<client_id>"}}'`,
-and `claude mcp remove --scope user unizo-cloud` to undo it.
+It writes `dist/unizo-plugin-onprem-acme-<version>.zip` and prints the server, URL and OAuth settings it baked in.
+Add `--callback-port <n>` if the client's redirect URI is pinned to `http://localhost:<n>/callback`, and
+`--scopes "<scopes>"` if Unizo needs specific scopes. The OAuth client must be a public client (PKCE); the package
+never holds a client secret or token.
 
-The file format:
+**Customer: install it.** Upload the ZIP as a plugin in your environment. For Claude Code without a plugin upload,
+unzip it and load it with `claude --plugin-dir <folder>`, or `claude plugin marketplace add` a local marketplace that
+lists it. Then `/mcp` → `unizo` → **Authenticate** and sign in with your Unizo account.
 
-```json
-{
-  "environments": {
-    "demo": {
-      "description": "Unizo demo",
-      "remote_mcp": { "url": "https://demo.unizo.ai/mcp", "client_id": "dW5pem8tbWNwLWNsaWVudA==" }
-    },
-    "staging": {
-      "description": "Acme staging (GCP)",
-      "remote_mcp": {
-        "url": "https://unizo-staging.acme.com/mcp",
-        "client_id": "unizo-mcp-staging",
-        "callback_port": 3118
-      }
-    }
-  }
-}
-```
-
-| Key | Meaning |
-|---|---|
-| `remote_mcp.url` | Remote MCP endpoint (`https://`; `http://` only for localhost). Required |
-| `remote_mcp.client_id` | Pre-registered OAuth client ID. Leave it out to use dynamic client registration |
-| `remote_mcp.callback_port` | Pins the local OAuth callback port; otherwise Claude Code picks one |
-| `remote_mcp.scopes` | OAuth scopes to request, if the server needs specific ones |
-| `description` | Shown in the list |
-
-Keys from earlier plugin versions (`api_url`, `sso_*`, `use_env_secrets`) are accepted and ignored. Secrets
-(`api_token`, `sso_client_secret`) are refused.
-
-How switching works:
-- Switching registers `unizo-cloud` at user scope with `claude mcp add-json`. The plugin can't ship it in a `.mcp.json`:
-  Claude Code reads a remote server's `oauth.clientId` literally and doesn't substitute environment-variable references there.
-- When the URL or client ID changes, switching signs the old server out (`claude mcp logout unizo-cloud`), because Claude
-  Code would otherwise reuse the cached OAuth client. You sign in again after the restart.
-- The configure command won't replace a `unizo-cloud` server it didn't add without asking you first.
-- The active environment is recorded in `~/.config/unizo-mcp/active-environment.json` (or under
-  `$XDG_CONFIG_HOME`), with the file it came from.
-
-### 2.3 Upgrading from a version with the local `unizo` server
-
-Earlier versions shipped a local `unizo` MCP server, run with `uv`, that signed in to the Unizo gateway and passed its
-token to `unizo-cloud` through a `headersHelper`. That server is gone. If your environment was set up by an earlier
-version, `unizo-cloud` won't connect, and `/unizo:unizo-plugin-configure` (no arguments) says so. Run
-`/unizo:unizo-plugin-configure <environments.json> <name>` again, restart, and run the command once more to sign in.
+Don't connect the directory connector as well: Claude would see two sets of Unizo tools. To change the URL or client
+ID, build and upload a new ZIP.
 
 ---
 
 ## 3. Verify the setup
 
-1. `claude mcp get unizo-cloud` shows `Scope: User config`, the environment's URL, and its OAuth client ID.
-2. In Claude Code, `/mcp` shows `unizo-cloud` as connected (or **Needs authentication** before you sign in).
-3. Ask Claude: *"Call unizo-cloud get_my_context"*. It returns your user and tenant.
-4. `~/.config/unizo-mcp/active-environment.json` names the environment, the file it came from, and the server config.
+1. In Claude Code, `/mcp` lists the Unizo connector (SaaS) or the `unizo` server (on-prem) as connected.
+2. Ask Claude: *"Call Unizo get_my_context"*. It returns your user and tenant.
 
 ---
 
-## 4. Administrator setup
+## 4. Testing
 
-### 4.1 Remote MCP server (`remote_mcp` in an environment)
+### 4.1 Validate
 
-- [ ] Reachable over HTTPS from users' machines (VPN, allow-listing, etc.).
-- [ ] Implements [MCP authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization):
-      unauthenticated requests get `401` with a `WWW-Authenticate` header that points to the OAuth
-      protected-resource metadata.
-- [ ] Either its authorization server supports **dynamic client registration**, or you register a public client
-      with PKCE and send users its ID as `remote_mcp.client_id`.
-- [ ] The client allows the redirect URI `http://localhost:<port>/callback`. Use a wildcard port, or pin it with
-      `remote_mcp.callback_port`.
-- [ ] Access tokens carry the audience the server checks. Claude Code requests them with
-      `resource=<remote_mcp.url>`, but **Keycloak ignores `resource`**: add an *Audience* mapper for the MCP URL
-      to a default client scope. Otherwise sign-in succeeds and the server answers `401 invalid_token`
-      ("rejected them on reconnect").
-- [ ] For Keycloak with dynamic registration: the realm's client registration policies must allow anonymous
-      registration from users' machines (the default "Trusted Hosts" policy rejects it).
-- [ ] Users are assigned to the client or realm, with the Unizo permissions they need.
+Run `claude plugin validate .` from the repository root. The plugin has no code of its own, so there are no unit
+tests; behaviour is covered by the interactive tests below.
 
-### 4.2 Values to send your users
+### 4.2 Interactive test in Claude Code
 
-Send an environments file. Users save it anywhere (or use a shared copy) and pass its path to the configure command:
-
-```json
-{
-  "environments": {
-    "acme": {
-      "description": "Acme production",
-      "remote_mcp": { "url": "https://unizo.acme.com/mcp", "client_id": "unizo-mcp-acme" }
-    }
-  }
-}
-```
-
-Then they run `/unizo:unizo-plugin-configure <path-to-the-file> acme`, restart Claude Code, and sign in.
-
----
-
-## 5. Testing
-
-All commands run from the repository root.
-
-### 5.1 Validate
-
-Run `claude plugin validate .`. The plugin has no code of its own, so there are no unit tests; the configure flow is
-covered by the interactive tests below.
-
-### 5.2 Interactive test in Claude Code
-
-1. Install from your checkout: `claude plugin marketplace add /path/to/unizo-claude-plugin`, then `claude plugin install unizo@unizo`.
+1. Install from your checkout (see [1. Install](#1-install)) and connect the Unizo connector.
 2. Start Claude Code **in a different folder** and run through:
 
 | # | Do | Expect |
 |---|---|---|
-| C2 | `/unizo:unizo-plugin-configure <file>` | Lists the environments, asks which one, registers `unizo-cloud`, asks you to restart |
-| C3 | Restart, run `/unizo:unizo-plugin-configure` | Signs in to `unizo-cloud` (browser opens) and calls `get_my_context` |
-| C5 | `/unizo:unizo-plugin-configure <file> <other env>`, restart, run it again | `claude mcp get unizo-cloud` shows the new URL; you sign in again |
-| C6 | `/unizo:unizo-queue unclaimed` | Queue table; opening an Investigation needs no claim; writes ask first |
-| C7 | Ask Claude to move a ticket or set a Jira assignee | Claude declines and offers a comment instead |
-| C8 | Paste a CVE finding: "triage this" | The `exposure-triage` agent gives a priority and next step |
-| C9 | `/unizo:unizo-plugin-configure off`, restart | `unizo-cloud` is gone from `/mcp` |
+| C1 | Disconnect the connector, restart, run `/unizo:unizo-queue` | Claude says to connect the Unizo connector from the Claude directory, and stops |
+| C2 | Reconnect, restart, run `/unizo:unizo-queue unclaimed` | Queue table; opening an Investigation needs no claim; writes ask first |
+| C3 | Ask Claude to move a ticket or set a Jira assignee | Claude declines and offers a comment instead |
+| C4 | `/unizo:unizo-import-scan <report> evaluate` | A look-first read; nothing is imported |
+| C5 | Paste a CVE finding: "triage this" | The `exposure-triage` agent gives a priority and next step |
+| C6 | Build an on-prem ZIP against a test Unizo, unzip, `claude plugin validate <folder>` | Passes; lists `mcpServers: unizo http <url>` |
+| C7 | Load that folder with `--plugin-dir`, authenticate `unizo` in `/mcp`, run `/unizo:unizo-queue` | Queue loads through `mcp__plugin_unizo_unizo__*` tools |
 
-### 5.3 Acceptance test against a real deployment
-
-Do this once per customer environment, with a real user account.
-
-- [ ] From the user's network, the `remote_mcp.url` answers in a browser (`401` without a token is expected).
-- [ ] `/unizo:unizo-plugin-configure <customer environments.json> <customer env>`, restart, and sign in: the browser
-      shows the **customer's** sign-in page and `unizo-cloud` connects with its tools listed.
-- [ ] `get_my_context` returns the user's own account and the right tenant.
-- [ ] Leave Claude Code open past the access token's lifetime, then call `get_my_context` again. It still works
-      with no new sign-in (the refresh token works).
-
-### 5.4 Clean up after testing
+### 4.3 Clean up after testing
 
 ```bash
-claude mcp logout unizo-cloud          # sign out of unizo-cloud
-claude mcp remove unizo-cloud -s user  # remove the registration
 claude plugin uninstall unizo@unizo
 claude plugin marketplace remove unizo
-rm -rf ~/.config/unizo-mcp             # remaining state: the active environment
 ```
 
 ---
 
-## 6. Troubleshooting
-
-For lower-level logs, start Claude Code with `claude --debug=mcp`.
+## 5. Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| No `unizo-cloud` in `/mcp` | No environment active, or Claude Code wasn't restarted | `/unizo:unizo-plugin-configure <environments.json> <name>`, then restart. |
-| `unizo-cloud` fails right after upgrading the plugin | It was registered by an older version, whose `headersHelper` ran the removed local server | `/unizo:unizo-plugin-configure <environments.json> <name>` again, restart, sign in. Running the configure command with no arguments spots this and says so. |
-| `unizo-cloud` "Needs authentication" | Not signed in yet | `/mcp` → `unizo-cloud` → Authenticate, or let `/unizo:unizo-plugin-configure` do it. |
-| "Got new credentials, but ... unizo-cloud rejected them on reconnect" | Sign-in worked, but the server refuses the token (`401 invalid_token`), usually its audience | Fix on the server side: see [4.1](#41-remote-mcp-server-remote_mcp-in-an-environment). Re-authenticating won't help. |
-| `unizo-cloud` keeps an old client ID | Cached OAuth client registration | `claude mcp logout unizo-cloud`, then Authenticate again. Switching environments does this when the client ID changes. |
-| Authenticate fails: "client registration" / "Trusted Hosts" / 403 | Keycloak won't let Claude Code register a client | Ask the administrator to allow anonymous client registration, or register a client and set `remote_mcp.client_id`. |
-| Browser shows "redirect_uri mismatch" | Redirect URI not registered for the client | Register `http://localhost:<port>/callback`, and pin the port with `remote_mcp.callback_port`. |
-| Configure says `unizo-cloud` already exists and wasn't added by it | You added a `unizo-cloud` server by hand | Remove it (`claude mcp remove --scope user unizo-cloud`) or say yes when the configure command asks to replace it. |
-| Configure says the file isn't valid JSON | Syntax error in the environments file | `jq empty <file>`, or any JSON checker. A missing comma between environments is the usual cause. |
+| No Unizo connector in `/mcp` | Not connected on claude.ai, or Claude Code is signed in with a different account | Connect it on claude.ai, `/login` with the same account, restart. |
+| Connector "Needs authentication" | Not signed in to Unizo yet, or the session expired | `/mcp` → Unizo → Authenticate. |
+| Connector isn't offered in the directory | Your organization hasn't enabled it | Ask your claude.ai organization owner. |
 | HTTP 403 from Unizo tools | Signed in, but your account lacks Unizo permissions | Ask your Unizo administrator. |
-| Tools still show the old environment | Claude Code wasn't restarted after switching | Restart Claude Code. |
+| On-prem: `unizo` server fails to connect | Wrong URL in the package, or the host isn't reachable from your network | Check the URL the build printed; rebuild the ZIP with the right one. |
+| On-prem: sign-in fails with an OAuth client or redirect error | Client ID not registered on your Unizo, or its redirect port is pinned | Confirm the client ID with your Unizo admin; rebuild with `--callback-port`. |
+| Two sets of Unizo tools | Both the directory connector and the on-prem package are connected | Keep one: on-prem customers remove the connector. |
