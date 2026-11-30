@@ -58,7 +58,8 @@ The `unizo-import-scan` skill adds:
 
 These are instructions to Claude, not enforced by the plugin: it ships no hooks. To make the ticket rule hard, add
 `mcp__claude_ai_Unizo__move_ticket` and `mcp__claude_ai_Unizo__set_jira_assignee` to `permissions.deny` in your Claude
-Code settings.
+Code settings. The prefix follows the connector's name and may differ (for example `mcp__claude_ai_Unizo_2__`):
+check the tool names in `/mcp` and deny those exact names, or the rule won't match.
 
 ### Import a scan into Unizo (W3)
 

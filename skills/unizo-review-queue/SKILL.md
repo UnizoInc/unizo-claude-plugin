@@ -8,8 +8,9 @@ argument-hint: "[mine | unclaimed] [crown] [kev] [INV-id]"
 
 The user wants to work through Investigations that are waiting for review: the Hub's "plans for your review".
 The flow is **queue → read → take → weigh → (re-draft) → choose → check and commit**. All calls go to the
-Unizo connector from the Claude directory. Its tools are named `mcp__claude_ai_Unizo__*`; use the Unizo tools
-that are present. Tool names below are given without the prefix. The tools may be deferred: if so,
+Unizo connector from the Claude directory. Its tools are named `mcp__claude_ai_Unizo__*` (the prefix follows the
+connector's name, so it may differ slightly, for example `mcp__claude_ai_Unizo_2__*`); use the Unizo tools that
+are present. Tool names below are given without the prefix. The tools may be deferred: if so,
 load them with ToolSearch (for example `+unizo get_my_context`) before the first call. Never call a tool name
 you haven't seen listed or loaded.
 
