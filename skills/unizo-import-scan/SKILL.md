@@ -1,6 +1,7 @@
 ---
 name: unizo-import-scan
 description: Import findings from a scan the user already ran on a repository into Unizo (workflow W3) - read the scan report (SARIF, Gitleaks, Semgrep, Trivy or Snyk JSON) or findings already in the conversation, map each finding to Unizo's import record with a repeatable check (secrets as fingerprints, never values), look first with evaluate_scan_findings, import with import_scan_findings only after the user agrees, then read get_scan_import_outcome and say which findings are real Exposures in Unizo and what each needs to close. This skill does not run scanners. Use when the user asks to "import this scan into Unizo", "send these findings to Unizo", "import this SARIF", or "which of these findings are real exposures".
+argument-hint: "<report path> [<report path> ...] [evaluate]"
 ---
 
 # Import a scan into Unizo (W3)
@@ -18,6 +19,15 @@ differ slightly), and on-prem customers use the server bundled in their on-prem 
 `mcp__plugin_unizo_unizo__*`). Use whichever Unizo tools are present; tool names below are given without the prefix. The tools may be
 deferred: if so, load them with ToolSearch (for example `+unizo import_scan_findings`) before the first call. Never
 call a tool name you haven't seen listed or loaded.
+
+**Arguments** (when run as `/unizo:unizo-import-scan`): `$ARGUMENTS`. With none, or when Claude starts the skill
+from a request, take the same choices from what the user asked.
+
+- One or more paths to scan reports: SARIF 2.1.0, or Gitleaks, Semgrep, Trivy or Snyk Open Source JSON. With no
+  path, use findings already in this conversation if there are any; otherwise ask the user for a report, and if they
+  have none, tell them to run their scanner with JSON or SARIF output first.
+- `evaluate` stops after the look-first read (`evaluate_scan_findings`): what Unizo already knows, with nothing
+  imported.
 
 | Step | Tool | Notes |
 |---|---|---|

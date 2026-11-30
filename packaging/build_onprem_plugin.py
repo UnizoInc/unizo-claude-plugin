@@ -31,9 +31,7 @@ SERVER_NAME = "unizo"  # tools load as mcp__plugin_unizo_unizo__*; the skills ex
 INCLUDE = [
     ".claude-plugin/plugin.json",
     ".claude-plugin/icon.png",
-    "commands",
     "skills",
-    "agents",
     "README.md",
 ]
 SKIP_NAMES = {".DS_Store", "__pycache__", ".pytest_cache", ".ruff_cache"}
