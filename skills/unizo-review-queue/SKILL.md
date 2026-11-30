@@ -1,6 +1,7 @@
 ---
 name: unizo-review-queue
 description: Work the user's Unizo review queue (workflow W1) - list Investigations awaiting review (mine or unclaimed, optionally crown-jewel or KEV only), read one and weigh the plans Unizo drafted side by side, take it, ask for a different plan if none fits, then preview and commit the chosen plan's actions only after the user agrees. Use when the user asks "what's waiting for my review", "work my queue", "next investigation", or to review and commit a plan.
+argument-hint: "[mine | unclaimed] [crown] [kev] [INV-id]"
 ---
 
 # Work my review queue (W1)
@@ -13,6 +14,14 @@ on-prem customers use the server bundled in their on-prem plugin package (tools 
 Use whichever Unizo tools are present; tool names below are given without the prefix. The tools may be deferred: if so,
 load them with ToolSearch (for example `+unizo get_my_context`) before the first call. Never call a tool name
 you haven't seen listed or loaded.
+
+**Arguments** (when run as `/unizo:unizo-review-queue`): `$ARGUMENTS`. With none, or when Claude starts the skill
+from a request, take the same choices from what the user asked.
+
+- `mine` (default) or `unclaimed` picks whose Investigations to list. With neither, list mine, then unclaimed.
+- `crown` keeps only Investigations whose Exposure reaches a crown jewel.
+- `kev` keeps only those whose Exposure's CVE is on the CISA KEV list.
+- An Investigation ID (e.g. `INV-2214`) skips the queue and goes straight to reading that one.
 
 | Step | Tool | Notes |
 |---|---|---|

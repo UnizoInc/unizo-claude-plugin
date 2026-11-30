@@ -15,10 +15,10 @@ This guide covers installing the Unizo plugin for Claude Code, connecting it to 
 
 ```
 SaaS:     Claude ──► Unizo connector (Claude directory) ──► https://app.unizo.ai/mcp (Unizo multi-tenant)
-               └── unizo plugin: commands, skills, agent (no MCP server of its own)
+               └── unizo plugin: skills (no MCP server of its own)
 
 On-prem:  Claude ──► `unizo` MCP server in the on-prem plugin ZIP ──► https://<your Unizo>/mcp
-               └── same commands, skills, agent + .mcp.json with your URL and OAuth client ID
+               └── same skills + .mcp.json with your URL and OAuth client ID
 ```
 
 - **SaaS:** every Unizo tool comes from the **Unizo connector in the Claude directory**. You connect it on claude.ai,
@@ -27,9 +27,9 @@ On-prem:  Claude ──► `unizo` MCP server in the on-prem plugin ZIP ──�
 - **On-prem / air-gapped:** a separate ZIP, built per customer by `packaging/build_onprem_plugin.py`, adds a `unizo`
   MCP server with the customer's URL and OAuth client ID. Its tools are named `mcp__plugin_unizo_unizo__*`. Still no
   hooks, scripts or secrets in the package.
-- **Commands:** `/unizo:unizo-queue` (work your review queue) and `/unizo:unizo-import-scan` (import a scan you
-  already ran). **Skills:** `unizo-review-queue` and `unizo-import-scan`, whose rules have Claude ask before every
-  write, preview before committing, and never move tickets. **Agent:** `exposure-triage`.
+- **Skills:** `unizo-review-queue` (work your review queue) and `unizo-import-scan` (import a scan you already ran),
+  also runnable as `/unizo:unizo-review-queue` and `/unizo:unizo-import-scan`. Their rules have Claude ask before
+  every write, preview before committing, and never move tickets.
 
 ---
 
@@ -114,13 +114,12 @@ tests; behaviour is covered by the interactive tests below.
 
 | # | Do | Expect |
 |---|---|---|
-| C1 | Disconnect the connector, restart, run `/unizo:unizo-queue` | Claude says to connect the Unizo connector from the Claude directory, and stops |
-| C2 | Reconnect, restart, run `/unizo:unizo-queue unclaimed` | Queue table; opening an Investigation needs no claim; writes ask first |
+| C1 | Disconnect the connector, restart, run `/unizo:unizo-review-queue` | Claude says to connect the Unizo connector from the Claude directory, and stops |
+| C2 | Reconnect, restart, run `/unizo:unizo-review-queue unclaimed` | Queue table; opening an Investigation needs no claim; writes ask first |
 | C3 | Ask Claude to move a ticket or set a Jira assignee | Claude declines and offers a comment instead |
 | C4 | `/unizo:unizo-import-scan <report> evaluate` | A look-first read; nothing is imported |
-| C5 | Paste a CVE finding: "triage this" | The `exposure-triage` agent gives a priority and next step |
-| C6 | Build an on-prem ZIP against a test Unizo, unzip, `claude plugin validate <folder>` | Passes; lists `mcpServers: unizo http <url>` |
-| C7 | Load that folder with `--plugin-dir`, authenticate `unizo` in `/mcp`, run `/unizo:unizo-queue` | Queue loads through `mcp__plugin_unizo_unizo__*` tools |
+| C5 | Build an on-prem ZIP against a test Unizo, unzip, `claude plugin validate <folder>` | Passes; lists `mcpServers: unizo http <url>` |
+| C6 | Load that folder with `--plugin-dir`, authenticate `unizo` in `/mcp`, run `/unizo:unizo-review-queue` | Queue loads through `mcp__plugin_unizo_unizo__*` tools |
 
 ### 4.3 Clean up after testing
 

@@ -1,7 +1,8 @@
 # unizo-claude-plugin
 
-A Claude Code plugin for Unizo: work your exposure review queue, import scans and triage findings from Claude Code.
-The plugin is commands, skills and an agent. How it reaches Unizo depends on your deployment:
+A Claude Code plugin for Unizo: work your exposure review queue and import scans from Claude Code.
+The plugin is two skills, each of which you can also run as a slash command. How it reaches Unizo depends on your
+deployment:
 
 - **SaaS:** the Unizo tools come from the **Unizo connector in the Claude directory** (Unizo's multi-tenant
   environment, `https://app.unizo.ai/mcp`), which you connect once from claude.ai. The plugin declares no MCP server.
@@ -15,11 +16,8 @@ troubleshooting.
 
 | Type | Name | Purpose |
 |---|---|---|
-| Command | `/unizo:unizo-queue` | Work your review queue (W1): Investigations awaiting review, mine or unclaimed, `crown`, `kev` |
-| Command | `/unizo:unizo-import-scan <report>... [evaluate]` | Import findings from a scan you already ran into Unizo (W3) and see which are real Exposures |
-| Skill | `unizo-import-scan` | W3 end to end, without scanning: a SARIF, Gitleaks, Semgrep, Trivy or Snyk report → import records with repeatable checks (secrets as fingerprints) → `evaluate_scan_findings` → `import_scan_findings` → `get_scan_import_outcome` → the ordinary flow. Falls back to a read-only cross-check where import isn't deployed |
-| Skill | `unizo-review-queue` | W1 end to end: queue → read → take → weigh plans → re-draft (if none fits) → choose → `preview_commit` → `commit_actions`, confirming every write |
-| Agent | `exposure-triage` | Triages a finding and recommends a priority and next step |
+| Skill | `unizo-review-queue` | W1 end to end: queue → read → take → weigh plans → re-draft (if none fits) → choose → `preview_commit` → `commit_actions`, confirming every write. Run as `/unizo:unizo-review-queue [mine \| unclaimed] [crown] [kev] [INV-id]` |
+| Skill | `unizo-import-scan` | W3 end to end, without scanning: a SARIF, Gitleaks, Semgrep, Trivy or Snyk report → import records with repeatable checks (secrets as fingerprints) → `evaluate_scan_findings` → `import_scan_findings` → `get_scan_import_outcome` → the ordinary flow. Falls back to a read-only cross-check where import isn't deployed. Run as `/unizo:unizo-import-scan <report>... [evaluate]` |
 | Connector | Unizo (Claude directory) | SaaS: where every Unizo tool lives. Not part of the plugin: connect it from claude.ai → Settings → Connectors. See [Connect to Unizo](#connect-to-unizo) |
 | MCP server | `unizo` (on-prem ZIP only) | On-prem: bundled in the on-prem package with your URL and OAuth client ID. See [On-prem and air-gapped](#on-prem-and-air-gapped) |
 
@@ -27,7 +25,7 @@ troubleshooting.
 
 ### Work your review queue (W1)
 
-Run `/unizo:unizo-queue`, or ask Claude "what's waiting for my review?". The `unizo-review-queue` skill takes you
+Run `/unizo:unizo-review-queue`, or ask Claude "what's waiting for my review?". The `unizo-review-queue` skill takes you
 through each Investigation in this order:
 
 | Step | What happens | Changes Unizo? |
@@ -91,12 +89,6 @@ The import tools are in the Unizo tool catalog but not yet deployed on every ser
 says nothing can be imported and offers a read-only cross-check (`find_assets`, `find_exposures`, `find_findings`)
 of what Unizo already knows.
 
-### Triage a finding
-
-Paste a scanner finding, CVE or misconfiguration and ask how urgent it is. The `exposure-triage` agent summarises
-it, assesses exploitability, business impact and compensating controls, and recommends a priority (Critical, High,
-Medium or Low) with a next step: validate, fix, accept or monitor.
-
 ### Sign in
 
 SaaS: you connect the Unizo connector once on claude.ai and sign in with your organization's Unizo account. Claude
@@ -145,7 +137,7 @@ remove the connector in claude.ai → Settings → Connectors.
 ## On-prem and air-gapped
 
 On-prem customers can't use the directory connector, which reaches only Unizo's SaaS environment. They get a separate
-plugin ZIP instead: the same commands, skills and agent, plus a `.mcp.json` declaring a `unizo` MCP server with their
+plugin ZIP instead: the same skills, plus a `.mcp.json` declaring a `unizo` MCP server with their
 Unizo URL and OAuth client ID filled in. The ZIP holds no token or client secret.
 
 **Build the package** (Unizo FDE, from this checkout; Python 3 standard library only):
@@ -184,9 +176,7 @@ To test the install flow, install from a local marketplace:
 .claude-plugin/
   plugin.json        # plugin manifest
   marketplace.json   # marketplace catalog (lists this plugin)
-commands/            # slash commands
-skills/              # skills (one folder per skill, with SKILL.md)
-agents/              # subagents
+skills/              # skills (one folder per skill, with SKILL.md); each is also a slash command
 docs/                # setup and testing guide
 packaging/           # builds the on-prem ZIP (not used by the plugin at runtime)
 ```

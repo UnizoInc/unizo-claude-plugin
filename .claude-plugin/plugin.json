@@ -1,7 +1,7 @@
 {
   "name": "unizo",
   "version": "0.4.0",
-  "description": "Unizo toolkit for Claude Code: commands, skills, and agents for exposure management workflows.",
+  "description": "Unizo toolkit for Claude Code: skills for exposure management workflows.",
   "icon": "./.claude-plugin/icon.png",
   "author": {
     "name": "Unizo"
