@@ -1,6 +1,6 @@
 {
   "name": "unizo",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Unizo toolkit for Claude Code: skills for exposure management workflows.",
   "icon": "./.claude-plugin/icon.png",
   "author": {

@@ -13,10 +13,8 @@ yet, say so and ask them to run one with the engine of their choice, then come b
 
 The flow is **orient → collect → map → look first → import → outcome → then the ordinary flow**.
 
-All Unizo calls go to the Unizo MCP server, connected one of two ways: SaaS customers use the Unizo connector from
-the Claude directory (tools named `mcp__claude_ai_Unizo__*`; the prefix follows the connector's name, so it may
-differ slightly), and on-prem customers use the server bundled in their on-prem plugin package (tools named
-`mcp__plugin_unizo_unizo__*`). Use whichever Unizo tools are present; tool names below are given without the prefix. The tools may be
+All Unizo calls go to the Unizo connector from the Claude directory. Its tools are named `mcp__claude_ai_Unizo__*`; use the Unizo tools
+that are present. Tool names below are given without the prefix. The tools may be
 deferred: if so, load them with ToolSearch (for example `+unizo import_scan_findings`) before the first call. Never
 call a tool name you haven't seen listed or loaded.
 
@@ -76,12 +74,10 @@ from a request, take the same choices from what the user asked.
 ## Steps
 
 ### 0. Orient
-First find the Unizo tools (see the prefixes above). If no Unizo tools can be found at all, tell the user how to
-connect, and stop: on SaaS, connect the Unizo connector from the Claude directory (claude.ai → Settings → Connectors
-→ Browse connectors → Unizo) and restart Claude Code signed in with the same claude.ai account; on-prem, install the
-on-prem plugin package their Unizo team provided. If the only Unizo tools present are
-`authenticate`/`complete_authentication`, tell the user to sign in from `/mcp` → the Unizo server →
-**Authenticate**, and stop.
+First find the Unizo tools (search with ToolSearch if they are deferred). If no Unizo tools can be found at all, tell the user to connect the Unizo connector from the Claude directory
+(claude.ai → Settings → Connectors → Browse connectors → Unizo), then restart Claude Code signed in with the same
+claude.ai account, and stop. If the only Unizo tools present are `authenticate`/`complete_authentication`, tell the
+user to sign in from `/mcp` → the Unizo server → **Authenticate**, and stop.
 
 Then call `get_my_context`. Note the user (the reporter Unizo will show) and check `tools.available` for
 `evaluate_scan_findings`, `import_scan_findings` and `get_scan_import_outcome`, and `tools.refused` for the reason
