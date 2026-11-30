@@ -1,16 +1,8 @@
 # unizo-claude-plugin
 
 A Claude Code plugin for Unizo: work your exposure review queue and import scans from Claude Code.
-The plugin is two skills, each of which you can also run as a slash command. How it reaches Unizo depends on your
-deployment:
-
-- **SaaS:** the Unizo tools come from the **Unizo connector in the Claude directory** (Unizo's multi-tenant
-  environment, `https://app.unizo.ai/mcp`), which you connect once from claude.ai. The plugin declares no MCP server.
-- **On-prem / air-gapped:** you get a **separate plugin ZIP** with your Unizo server's URL and OAuth client ID already
-  set. Upload it as a plugin in your environment. See [On-prem and air-gapped](#on-prem-and-air-gapped).
-
-**Full guide:** [docs/SETUP_AND_TESTING.md](docs/SETUP_AND_TESTING.md) covers installing, connecting, testing and
-troubleshooting.
+The plugin is two skills, each of which you can also run as a slash command. It declares no MCP server: its Unizo
+tools come from the **Unizo connector in the Claude directory**, which you connect once from claude.ai.
 
 ## What's included
 
@@ -18,8 +10,7 @@ troubleshooting.
 |---|---|---|
 | Skill | `unizo-review-queue` | W1 end to end: queue → read → take → weigh plans → re-draft (if none fits) → choose → `preview_commit` → `commit_actions`, confirming every write. Run as `/unizo:unizo-review-queue [mine \| unclaimed] [crown] [kev] [INV-id]` |
 | Skill | `unizo-import-scan` | W3 end to end, without scanning: a SARIF, Gitleaks, Semgrep, Trivy or Snyk report → import records with repeatable checks (secrets as fingerprints) → `evaluate_scan_findings` → `import_scan_findings` → `get_scan_import_outcome` → the ordinary flow. Falls back to a read-only cross-check where import isn't deployed. Run as `/unizo:unizo-import-scan <report>... [evaluate]` |
-| Connector | Unizo (Claude directory) | SaaS: where every Unizo tool lives. Not part of the plugin: connect it from claude.ai → Settings → Connectors. See [Connect to Unizo](#connect-to-unizo) |
-| MCP server | `unizo` (on-prem ZIP only) | On-prem: bundled in the on-prem package with your URL and OAuth client ID. See [On-prem and air-gapped](#on-prem-and-air-gapped) |
+| Connector | Unizo (Claude directory) | Where every Unizo tool lives. Not part of the plugin: connect it from claude.ai → Settings → Connectors. See [Connect to Unizo](#connect-to-unizo) |
 
 ## What you can do
 
@@ -66,9 +57,8 @@ The `unizo-import-scan` skill adds:
 - **Unizo decides what is an Exposure**, and an unconnected repository is never imported under a guessed identity.
 
 These are instructions to Claude, not enforced by the plugin: it ships no hooks. To make the ticket rule hard, add
-`mcp__claude_ai_Unizo__move_ticket` and `mcp__claude_ai_Unizo__set_jira_assignee` (on-prem:
-`mcp__plugin_unizo_unizo__move_ticket` and `mcp__plugin_unizo_unizo__set_jira_assignee`) to `permissions.deny` in your
-Claude Code settings.
+`mcp__claude_ai_Unizo__move_ticket` and `mcp__claude_ai_Unizo__set_jira_assignee` to `permissions.deny` in your Claude
+Code settings.
 
 ### Import a scan into Unizo (W3)
 
@@ -91,9 +81,8 @@ of what Unizo already knows.
 
 ### Sign in
 
-SaaS: you connect the Unizo connector once on claude.ai and sign in with your organization's Unizo account. Claude
+You connect the Unizo connector once on claude.ai and sign in with your organization's Unizo account. Claude
 Code picks it up when you're signed in with the same claude.ai account. See [Connect to Unizo](#connect-to-unizo).
-On-prem: the package's `unizo` server signs you in to your own Unizo with OAuth the first time you use it.
 
 ### Known limitations
 
@@ -120,8 +109,7 @@ This repo is both a plugin and a single-plugin marketplace.
 
 ## Connect to Unizo
 
-**SaaS customers.** The plugin uses the Unizo connector from the Claude directory, which points at Unizo's
-multi-tenant environment (`https://app.unizo.ai/mcp`). The plugin ships no MCP server and changes no MCP
+The plugin uses the Unizo connector from the Claude directory. It ships no MCP server and changes no MCP
 configuration.
 
 1. On claude.ai, open **Settings → Connectors → Browse connectors**, find **Unizo**, and select **Connect**. Sign in
@@ -133,33 +121,6 @@ configuration.
 
 If `/mcp` lists the connector as needing authentication, open `/mcp` → Unizo → **Authenticate**. To disconnect,
 remove the connector in claude.ai → Settings → Connectors.
-
-## On-prem and air-gapped
-
-On-prem customers can't use the directory connector, which reaches only Unizo's SaaS environment. They get a separate
-plugin ZIP instead: the same skills, plus a `.mcp.json` declaring a `unizo` MCP server with their
-Unizo URL and OAuth client ID filled in. The ZIP holds no token or client secret.
-
-**Build the package** (Unizo FDE, from this checkout; Python 3 standard library only):
-
-```
-python3 packaging/build_onprem_plugin.py \
-    --url https://unizo.acme.internal/mcp \
-    --client-id unizo-mcp-acme \
-    --customer acme
-# → dist/unizo-plugin-onprem-acme-<version>.zip
-```
-
-Optional: `--callback-port <n>` when the OAuth client allows only one redirect port, `--scopes "<scopes>"` when
-Unizo needs specific ones. The script rejects non-HTTPS URLs (except `localhost`).
-
-**Install it** (customer): upload the ZIP as a plugin in your environment (for example your organization's plugin
-settings), or for Claude Code unzip it and run `claude --plugin-dir <folder>` or add it to a local marketplace. On
-first use, `/mcp` → `unizo` → **Authenticate** signs you in to your Unizo. Its tools are named
-`mcp__plugin_unizo_unizo__*`; check with *"call Unizo get_my_context"*.
-
-To change the URL or client ID, build a new ZIP and replace the plugin. Don't also connect the directory connector
-in the same environment, or Claude sees two sets of Unizo tools.
 
 ## Development
 
@@ -177,8 +138,6 @@ To test the install flow, install from a local marketplace:
   plugin.json        # plugin manifest
   marketplace.json   # marketplace catalog (lists this plugin)
 skills/              # skills (one folder per skill, with SKILL.md); each is also a slash command
-docs/                # setup and testing guide
-packaging/           # builds the on-prem ZIP (not used by the plugin at runtime)
 ```
 
 ## Validate
