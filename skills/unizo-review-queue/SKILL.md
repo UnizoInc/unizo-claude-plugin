@@ -8,9 +8,11 @@ argument-hint: "[mine | unclaimed] [crown] [kev] [INV-id]"
 
 The user wants to work through Investigations that are waiting for review: the Hub's "plans for your review".
 The flow is **queue → read → take → weigh → (re-draft) → choose → check and commit**. All calls go to the
-Unizo connector from the Claude directory. Its tools are named `mcp__claude_ai_Unizo__*` (the prefix follows the
-connector's name, so it may differ slightly, for example `mcp__claude_ai_Unizo_2__*`); use the Unizo tools that
-are present. Tool names below are given without the prefix. The tools may be deferred: if so,
+Unizo MCP server at `https://app.unizo.ai/mcp`, reached one of two ways: the `unizo` server this plugin declares
+(tools named `mcp__plugin_unizo_unizo__*`), or the Unizo connector from the Claude directory (tools named
+`mcp__claude_ai_Unizo__*`; that prefix follows the connector's name, so it may differ slightly, for example
+`mcp__claude_ai_Unizo_2__*`). Use whichever Unizo tools are present, and if both sets are, use the plugin's and
+don't mix the two in one session. Tool names below are given without the prefix. The tools may be deferred: if so,
 load them with ToolSearch (for example `+unizo get_my_context`) before the first call. Never call a tool name
 you haven't seen listed or loaded.
 
@@ -57,11 +59,12 @@ from a request, take the same choices from what the user asked.
 ## Steps
 
 ### 0. Orient
-First find the Unizo tools (search with ToolSearch if they are deferred). If no Unizo tools can be found at all, tell the user to connect the Unizo connector from the Claude directory
-(claude.ai → Settings → Connectors → Browse connectors → Unizo), then restart Claude Code signed in with the same
-claude.ai account, and stop. If the only Unizo tools present are `authenticate`/`complete_authentication`, tell the
-user to sign in from `/mcp` → the Unizo server → **Authenticate**, and stop. Don't send them
-there when Unizo is already working.
+First find the Unizo tools (search with ToolSearch if they are deferred). If no Unizo tools can be found at all, tell
+the user the plugin's `unizo` server isn't connected: check that the plugin is enabled (`/plugin`), then open `/mcp` →
+`unizo` (plugin) → **Authenticate** and sign in with their Unizo account, and stop. If `/mcp` shows the server failing
+to connect, say Unizo's MCP endpoint may be unavailable and to contact Unizo support. If the only Unizo tools present
+are `authenticate`/`complete_authentication`, tell the user to sign in from `/mcp` → the Unizo server →
+**Authenticate**, and stop. Don't send them there when Unizo is already working.
 
 Then call `get_my_context`. Note the user's `user.id` (needed for "mine"), check that the W1 tools are in
 `tools.available` (note whether `redraft_plan` is there; see step 5), and stop with the refusal reason if any
