@@ -13,11 +13,13 @@ yet, say so and ask them to run one with the engine of their choice, then come b
 
 The flow is **orient → collect → map → look first → import → outcome → then the ordinary flow**.
 
-All Unizo calls go to the Unizo connector from the Claude directory. Its tools are named `mcp__claude_ai_Unizo__*`
-(the prefix follows the connector's name, so it may differ slightly, for example `mcp__claude_ai_Unizo_2__*`); use
-the Unizo tools that are present. Tool names below are given without the prefix. The tools may be
-deferred: if so, load them with ToolSearch (for example `+unizo import_scan_findings`) before the first call. Never
-call a tool name you haven't seen listed or loaded.
+All Unizo calls go to the Unizo MCP server at `https://app.unizo.ai/mcp`, reached one of two ways: the `unizo` server
+this plugin declares (tools named `mcp__plugin_unizo_unizo__*`), or the Unizo connector from the Claude directory
+(tools named `mcp__claude_ai_Unizo__*`; that prefix follows the connector's name, so it may differ slightly, for
+example `mcp__claude_ai_Unizo_2__*`). Use whichever Unizo tools are present, and if both sets are, use the plugin's
+and don't mix the two in one session. Tool names below are given without the prefix. The tools may be deferred: if so,
+load them with ToolSearch (for example `+unizo import_scan_findings`) before the first call. Never call a tool name
+you haven't seen listed or loaded.
 
 **Arguments** (when run as `/unizo:unizo-import-scan`): `$ARGUMENTS`. With none, or when Claude starts the skill
 from a request, take the same choices from what the user asked.
@@ -75,10 +77,12 @@ from a request, take the same choices from what the user asked.
 ## Steps
 
 ### 0. Orient
-First find the Unizo tools (search with ToolSearch if they are deferred). If no Unizo tools can be found at all, tell the user to connect the Unizo connector from the Claude directory
-(claude.ai → Settings → Connectors → Browse connectors → Unizo), then restart Claude Code signed in with the same
-claude.ai account, and stop. If the only Unizo tools present are `authenticate`/`complete_authentication`, tell the
-user to sign in from `/mcp` → the Unizo server → **Authenticate**, and stop.
+First find the Unizo tools (search with ToolSearch if they are deferred). If no Unizo tools can be found at all,
+tell the user the plugin's `unizo` server isn't connected: check that the plugin is enabled (`/plugin`), then open
+`/mcp` → `unizo` (plugin) → **Authenticate** and sign in with their Unizo account, and stop. If `/mcp` shows the
+server failing to connect, say Unizo's MCP endpoint may be unavailable and to contact Unizo support. If the only
+Unizo tools present are `authenticate`/`complete_authentication`, tell the user to sign in from `/mcp` → the Unizo
+server → **Authenticate**, and stop.
 
 Then call `get_my_context`. Note the user (the reporter Unizo will show) and check `tools.available` for
 `evaluate_scan_findings`, `import_scan_findings` and `get_scan_import_outcome`, and `tools.refused` for the reason

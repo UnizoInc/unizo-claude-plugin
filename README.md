@@ -1,8 +1,8 @@
 # unizo-claude-plugin
 
 A Claude Code plugin for Unizo: work your exposure review queue and import scans from Claude Code.
-The plugin is two skills, each of which you can also run as a slash command. It declares no MCP server: its Unizo
-tools come from the **Unizo connector in the Claude directory**, which you connect once from claude.ai.
+The plugin is two skills, each of which you can also run as a slash command, plus a `unizo` MCP server that connects
+Claude Code to Unizo's remote MCP endpoint, `https://app.unizo.ai/mcp`. You sign in once with your Unizo account.
 
 ## What's included
 
@@ -10,7 +10,7 @@ tools come from the **Unizo connector in the Claude directory**, which you conne
 |---|---|---|
 | Skill | `unizo-review-queue` | W1 end to end: queue → read → take → weigh plans → re-draft (if none fits) → choose → `preview_commit` → `commit_actions`, confirming every write. Run as `/unizo:unizo-review-queue [mine \| unclaimed] [crown] [kev] [INV-id]` |
 | Skill | `unizo-import-scan` | W3 end to end, without scanning: a SARIF, Gitleaks, Semgrep, Trivy or Snyk report → import records with repeatable checks (secrets as fingerprints) → `evaluate_scan_findings` → `import_scan_findings` → `get_scan_import_outcome` → the ordinary flow. Falls back to a read-only cross-check where import isn't deployed. Run as `/unizo:unizo-import-scan <report>... [evaluate]` |
-| Connector | Unizo (Claude directory) | Where every Unizo tool lives. Not part of the plugin: connect it from claude.ai → Settings → Connectors. See [Connect to Unizo](#connect-to-unizo) |
+| MCP server | `unizo` | Remote HTTP server at `https://app.unizo.ai/mcp`, where every Unizo tool lives. Signs in with OAuth on first use; tools are named `mcp__plugin_unizo_unizo__*`. See [Connect to Unizo](#connect-to-unizo) |
 
 ## What you can do
 
@@ -57,9 +57,10 @@ The `unizo-import-scan` skill adds:
 - **Unizo decides what is an Exposure**, and an unconnected repository is never imported under a guessed identity.
 
 These are instructions to Claude, not enforced by the plugin: it ships no hooks. To make the ticket rule hard, add
-`mcp__claude_ai_Unizo__move_ticket` and `mcp__claude_ai_Unizo__set_jira_assignee` to `permissions.deny` in your Claude
-Code settings. The prefix follows the connector's name and may differ (for example `mcp__claude_ai_Unizo_2__`):
-check the tool names in `/mcp` and deny those exact names, or the rule won't match.
+`mcp__plugin_unizo_unizo__move_ticket` and `mcp__plugin_unizo_unizo__set_jira_assignee` to `permissions.deny` in your
+Claude Code settings. If you use the directory connector instead, its tools have a different prefix (for example
+`mcp__claude_ai_Unizo__` or `mcp__claude_ai_Unizo_2__`): check the tool names in `/mcp` and deny those exact names, or
+the rule won't match.
 
 ### Import a scan into Unizo (W3)
 
@@ -82,8 +83,8 @@ of what Unizo already knows.
 
 ### Sign in
 
-You connect the Unizo connector once on claude.ai and sign in with your organization's Unizo account. Claude
-Code picks it up when you're signed in with the same claude.ai account. See [Connect to Unizo](#connect-to-unizo).
+The plugin's `unizo` server signs you in to Unizo with OAuth the first time you use it, with your organization's
+Unizo account. Claude Code keeps the token; the plugin holds no credentials. See [Connect to Unizo](#connect-to-unizo).
 
 ### Known limitations
 
@@ -110,18 +111,21 @@ This repo is both a plugin and a single-plugin marketplace.
 
 ## Connect to Unizo
 
-The plugin uses the Unizo connector from the Claude directory. It ships no MCP server and changes no MCP
-configuration.
+The plugin declares a remote MCP server, `unizo`, in `.mcp.json`:
 
-1. On claude.ai, open **Settings → Connectors → Browse connectors**, find **Unizo**, and select **Connect**. Sign in
-   with your organization's Unizo account. If your organization uses Team or Enterprise, an owner may need to enable
-   the connector first.
-2. Sign in to Claude Code with the same claude.ai account (`/login`) and restart it. The connector shows in `/mcp`,
-   and its tools are named `mcp__claude_ai_Unizo__*`.
+```json
+{ "mcpServers": { "unizo": { "type": "http", "url": "https://app.unizo.ai/mcp" } } }
+```
+
+1. Install the plugin (see [Install](#install)) and restart Claude Code. `/mcp` lists `unizo` from the plugin.
+2. Open `/mcp` → `unizo` → **Authenticate** and sign in with your organization's Unizo account. Claude Code registers
+   itself with Unizo's sign-in server and stores the token; the plugin holds no client secret or token.
 3. Check the connection: ask Claude *"call Unizo get_my_context"*. It returns your user and tenant.
 
-If `/mcp` lists the connector as needing authentication, open `/mcp` → Unizo → **Authenticate**. To disconnect,
-remove the connector in claude.ai → Settings → Connectors.
+**Directory connector instead.** You can also reach Unizo through the Unizo connector in the Claude directory
+(claude.ai → Settings → Connectors → Browse connectors → Unizo), whose tools are named `mcp__claude_ai_Unizo__*`. Use
+one or the other: with both connected, Claude sees two sets of Unizo tools. To keep only the connector, disable the
+plugin's server in `/mcp`.
 
 ## Development
 
@@ -138,6 +142,7 @@ To test the install flow, install from a local marketplace:
 .claude-plugin/
   plugin.json        # plugin manifest
   marketplace.json   # marketplace catalog (lists this plugin)
+.mcp.json            # the plugin's remote MCP server (unizo → https://app.unizo.ai/mcp)
 skills/              # skills (one folder per skill, with SKILL.md); each is also a slash command
 ```
 

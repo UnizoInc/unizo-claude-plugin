@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "unizo": {
+      "type": "http",
+      "url": "https://app.unizo.ai/mcp"
+    }
+  }
+}
