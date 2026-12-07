@@ -103,7 +103,7 @@ These come from the Unizo server and the skill works around them:
 This repo is both a plugin and a single-plugin marketplace.
 
 ```
-/plugin marketplace add Unizo-CTEM/unizo-claude-plugin
+/plugin marketplace add UnizoInc/unizo-claude-plugin
 /plugin install unizo@unizo
 ```
 
@@ -114,13 +114,19 @@ This repo is both a plugin and a single-plugin marketplace.
 The plugin declares a remote MCP server, `unizo`, in `.mcp.json`:
 
 ```json
-{ "mcpServers": { "unizo": { "type": "http", "url": "https://app.unizo.ai/mcp" } } }
+{ "mcpServers": { "unizo": { "type": "http", "url": "https://app.unizo.ai/mcp",
+                             "oauth": { "clientId": "unizo-claude-code" } } } }
 ```
 
 1. Install the plugin (see [Install](#install)) and restart Claude Code. `/mcp` lists `unizo` from the plugin.
-2. Open `/mcp` → `unizo` → **Authenticate** and sign in with your organization's Unizo account. Claude Code registers
-   itself with Unizo's sign-in server and stores the token; the plugin holds no client secret or token.
+2. Open `/mcp` → `unizo` → **Authenticate** and sign in with your organization's Unizo account. Unizo then shows
+   what Claude Code will be able to do; choose **Authorize**. Claude Code signs in as the client registered for it
+   in Unizo (`unizo-claude-code`) and stores the token; the plugin holds no client secret or token.
 3. Check the connection: ask Claude *"call Unizo get_my_context"*. It returns your user and tenant.
+
+Unizo asks a connected app to sign in again every 7 days: `/mcp` → `unizo` → **Authenticate**. The same step grants
+an extra permission when a tool says it needs one. Your System Admin sees connected apps in Unizo under Settings →
+Users and access, and you or they can disconnect one there at any time.
 
 **Directory connector instead.** You can also reach Unizo through the Unizo connector in the Claude directory
 (claude.ai → Settings → Connectors → Browse connectors → Unizo), whose tools are named `mcp__claude_ai_Unizo__*`. Use
