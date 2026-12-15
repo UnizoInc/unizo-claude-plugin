@@ -186,7 +186,7 @@ Call `evaluate_scan_findings` with the same input the import would take. It stor
 so don't ask first. Report:
 1. **Is the repository connected?** If not: what to connect, exactly as returned (for example the GitHub connector for
    that organisation, and the build pipeline and container registry so findings can be followed to where
-   the code runs). Nothing can be imported until the user connects it. Stop here and say so.
+   the code runs). Nothing can be imported until the user connects it. End here and say so.
 2. **Ambiguous** (a fork and its upstream both known): show the candidates and ask the user which one. Re-run with
    the identity of the one they choose (its repository ID).
 3. **What around it is not connected** (pipeline, registry, cloud account) and what each would add.
