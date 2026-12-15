@@ -21,7 +21,7 @@ and don't mix the two in one session. Tool names below are given without the pre
 load them with ToolSearch (for example `+unizo import_scan_findings`) before the first call. Never call a tool name
 you haven't seen listed or loaded.
 
-**Arguments** (when run as `/unizo:unizo-import-scan`): `$ARGUMENTS`. With none, or when Claude starts the skill
+**Arguments** (when run as `/unizo:unizo-import-scan`): whatever the user typed after the command. With none, or when Claude starts the skill
 from a request, take the same choices from what the user asked.
 
 - One or more paths to scan reports: SARIF 2.1.0, or Gitleaks, Semgrep, Trivy or Snyk Open Source JSON. With no
@@ -105,34 +105,36 @@ any are refused (the import needs the `findings:write` scope; evaluate needs onl
 If the user has neither, stop: this skill doesn't scan. Tell them to run their scanner with JSON or SARIF output
 (the formats below) and give you the path.
 
-**The repository identity**, from `git` in the repository the report is about (ask if it's not the one open here):
-- `git remote -v`: every remote. Parse host, owner and name from each (`git@github.com:acme/payments-api.git` and
+**The repository identity**, from the git metadata of the repository the report is about (ask if it's not the one
+open here):
+- Every remote. Parse host, owner and name from each (`git@github.com:acme/payments-api.git` and
   `https://github.com/acme/payments-api` both give host `github.com`, owner `acme`, name `payments-api`). With
   more than one remote, send all of them, and say which one is `origin`.
-- The default branch: `git symbolic-ref --short refs/remotes/origin/HEAD` (strip `origin/`). If that fails, and
-  `gh` is installed and signed in, `gh repo view <owner>/<name> --json defaultBranchRef`.
-- The platform's repository ID, where you can get it: for GitHub, `gh api repos/<owner>/<name> --jq .id`. It
-  survives renames and org moves, so send it when you have it. Without `gh`, leave it out; don't guess.
+- The default branch: the branch `origin`'s HEAD points to (without the `origin/` part). If that isn't recorded
+  locally, ask the hosting platform where you have signed-in access to it (for GitHub, the repository's
+  `defaultBranchRef`).
+- The platform's repository ID, where you can get it: for GitHub, the repository's numeric `id`. It survives renames
+  and org moves, so send it when you have it. Without signed-in access to the platform, leave it out; don't guess.
 - If a SARIF report carries `runs[].versionControlProvenance[].repositoryUri`, check it names the same repository.
   If it doesn't, stop and ask the user.
 
 **The scope**: the branch and commit that were scanned, and whether the scan covered the whole repository or named
 paths. Take them from the report where it carries them (SARIF `versionControlProvenance[].revisionId` and `branch`).
 Otherwise ask the user. Don't assume the current `HEAD` was what got scanned; offer it as the likely answer
-(`git rev-parse --abbrev-ref HEAD`, `git rev-parse HEAD`) and let them confirm.
+(the current branch name and commit SHA) and let them confirm.
 
 Then tell the user what to expect before mapping:
 - **Not the default branch.** Unizo considers the default branch for Exposures, and verifies findings against its
   head. Findings only on another branch will come back `not_found_at_head`.
-- **Older than head**, or **local changes or unpushed commits** (`git status --porcelain`, and
-  `git rev-list @{u}..HEAD` if the branch has an upstream; with no upstream, the branch is local only). Findings in
+- **Older than head**, or **local changes or unpushed commits** (uncommitted changes in the
+  working tree, or commits not yet on the upstream branch; with no upstream, the branch is local only). Findings in
   code that isn't at the remote's default head will come back `not_found_at_head`.
 - **History findings.** A Gitleaks report from `gitleaks detect` or `gitleaks git` covers past commits, so each
   finding has its own `Commit`. Findings whose secret was removed before head will come back `not_found_at_head`.
   Send them anyway (don't filter), and say how many came from commits other than the scanned head.
 
 ### 2. Map
-Write a short script in the scratchpad (Python, run with `-I`) that reads the report(s) and writes the import records
+Write a short script in the scratchpad (Python, in isolated mode) that reads the report(s) and writes the import records
 to a new JSON file in the scratchpad. The script must:
 - print only counts and the summary fields below, never a field that can hold source or secret material;
 - leave out `extra.lines`, `region.snippet`, `Secret`, `Match`, `Line`, `Code`, and any other code or snippet field;
@@ -160,18 +162,18 @@ you did.
 
 A finding with no repeatable check is still sent; Unizo accepts it and marks it as closing only by re-scan.
 
-**Where each field comes from**, by format. Identify the format by structure: a `$schema` or `version: "2.1.0"` with
+**Where each field comes from**, by format. Identify the format by structure: a SARIF schema URL or `version: "2.1.0"` with
 `runs` is SARIF; a top-level array of objects with `RuleID` and `File` is Gitleaks; `results` with `check_id` is
 Semgrep; `Results` with `Target` (and often `SchemaVersion`) is Trivy; `vulnerabilities` with `packageName` is Snyk
 Open Source. Anything else: tell the user which formats you take and ask for one of them. Don't guess at a mapping.
 
 | Format | Engine and version | Per finding |
 |---|---|---|
-| **SARIF 2.1.0** (any engine: CodeQL, Snyk Code, Semgrep `--sarif`, Checkov, …) | `runs[].tool.driver.name` and `.version` (or `semanticVersion`) | `results[]`: `ruleId`; severity from `properties["security-severity"]` on the rule, else `level`; location `locations[0].physicalLocation.artifactLocation.uri` and `region.startLine`/`endLine`; evidence `message.text`. Class from the rule's `properties.tags` (`security`, `secret`, `vulnerability`, `misconfiguration`/`iac`) or the engine's kind; if it isn't clear, ask the user rather than guess. A CVE or GHSA in the rule id or tags is the identifier, otherwise the rule id |
+| **SARIF 2.1.0** (any engine: CodeQL, Snyk Code, Semgrep SARIF output, Checkov, …) | `runs[].tool.driver.name` and `.version` (or `semanticVersion`) | `results[]`: `ruleId`; severity from `properties["security-severity"]` on the rule, else `level`; location `locations[0].physicalLocation.artifactLocation.uri` and `region.startLine`/`endLine`; evidence `message.text`. Class from the rule's `properties.tags` (`security`, `secret`, `vulnerability`, `misconfiguration`/`iac`) or the engine's kind; if it isn't clear, ask the user rather than guess. A CVE or GHSA in the rule id or tags is the identifier, otherwise the rule id |
 | **Gitleaks JSON** | Gitleaks; the report carries no version, so ask (`gitleaks version`) | Class `secret_exposure`; identifier the `RuleID` (scanner rule); location `File`, `StartLine`–`EndLine`; observed-at `Date`; commit `Commit`; fingerprint from `Secret`. Gitleaks' own `Fingerprint` field is commit:file:rule:line, not a value hash: don't send it as the fingerprint |
 | **Semgrep JSON** | Semgrep, top-level `version` | `results[]`: identifier `check_id` (scanner rule), plus any CVE in `extra.metadata`; severity `extra.severity`; location `path`, `start.line`–`end.line`; evidence `extra.message`. Class from `extra.metadata.category` (`security` → vulnerability unless it's a secrets rule, which is `secret_exposure`; there's no secret value to fingerprint without `extra.lines`, so send no check) |
 | **Trivy JSON** | Trivy; version from `Trivy.Version` where present, else ask | Per `Results[]` entry, `Target` is the file or manifest. `Vulnerabilities[]`: class `vulnerability`, identifier `VulnerabilityID` (CVE or GHSA), severity `Severity`, check = manifest `Target` + `PkgName` + `InstalledVersion`. `Misconfigurations[]`: class `misconfiguration`, identifier `ID`, severity `Severity`, check = `Target` + `ID`, lines from `CauseMetadata`. `Secrets[]`: class `secret_exposure`, identifier `RuleID`, lines `StartLine`–`EndLine`, no fingerprint (the value is masked) |
-| **Snyk Open Source JSON** (`snyk test --json`) | Snyk; ask for the CLI version | `vulnerabilities[]`: class `vulnerability`; identifier the first of `identifiers.CVE`, else `identifiers.GHSA`, else `id` (vendor advisory); severity `severity`; check = `displayTargetFile` + `packageName` + `version`. The same issue appears once per dependency path (`from`): send one finding per identifier, package, version and manifest. Snyk Code findings come as SARIF |
+| **Snyk Open Source JSON** (Snyk test, JSON output) | Snyk; ask for the CLI version | `vulnerabilities[]`: class `vulnerability`; identifier the first of `identifiers.CVE`, else `identifiers.GHSA`, else `id` (vendor advisory); severity `severity`; check = `displayTargetFile` + `packageName` + `version`. The same issue appears once per dependency path (`from`): send one finding per identifier, package, version and manifest. Snyk Code findings come as SARIF |
 | **Findings in this conversation** | The engine the user names, or `ai_model` with your model name and version | Whatever each finding states. Ask for anything an import record needs that it doesn't have; don't fill it in |
 
 Show the user a summary before step 3: the repository, the scope, the engines, and the count by class and by engine
