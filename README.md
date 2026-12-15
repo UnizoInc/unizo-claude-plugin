@@ -56,11 +56,7 @@ The `unizo-import-scan` skill adds:
 - **Your reports are yours.** Claude never edits or deletes a report you point it at, only its own scratchpad files.
 - **Unizo decides what is an Exposure**, and an unconnected repository is never imported under a guessed identity.
 
-These are instructions to Claude, not enforced by the plugin: it ships no hooks. To make the ticket rule hard, add
-`mcp__plugin_unizo_unizo__move_ticket` and `mcp__plugin_unizo_unizo__set_jira_assignee` to `permissions.deny` in your
-Claude Code settings. If you use the directory connector instead, its tools have a different prefix (for example
-`mcp__claude_ai_Unizo__` or `mcp__claude_ai_Unizo_2__`): check the tool names in `/mcp` and deny those exact names, or
-the rule won't match.
+These are instructions to Claude, not enforced by the plugin.
 
 ### Import a scan into Unizo (W3)
 
@@ -109,10 +105,10 @@ lists `unizo` from the plugin.
 2. Check the connection: ask Claude *"call Unizo get_my_context"*. It returns your user and tenant.
 
 Unizo asks a connected app to sign in again every 7 days: `/mcp` → `unizo` → **Authenticate**. The same step grants
-an extra permission when a tool says it needs one. Your System Admin sees connected apps in Unizo under Settings →
-Users and access, and you or they can disconnect one there at any time.
+an extra permission when a tool says it needs one. Your System Admin sees connected apps in Unizo under Users and
+access, and you or they can disconnect one there at any time.
 
 **Directory connector instead.** You can also reach Unizo through the Unizo connector in the Claude directory
-(claude.ai → Settings → Connectors → Browse connectors → Unizo), whose tools are named `mcp__claude_ai_Unizo__*`. Use
+(browse connectors on claude.ai and pick Unizo), whose tools are named `mcp__claude_ai_Unizo__*`. Use
 one or the other: with both connected, Claude sees two sets of Unizo tools. To keep only the connector, disable the
 plugin's server in `/mcp`.
