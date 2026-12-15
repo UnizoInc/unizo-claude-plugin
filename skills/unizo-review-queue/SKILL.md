@@ -16,7 +16,7 @@ don't mix the two in one session. Tool names below are given without the prefix.
 load them with ToolSearch (for example `+unizo get_my_context`) before the first call. Never call a tool name
 you haven't seen listed or loaded.
 
-**Arguments** (when run as `/unizo:unizo-review-queue`): `$ARGUMENTS`. With none, or when Claude starts the skill
+**Arguments** (when run as `/unizo:unizo-review-queue`): whatever the user typed after the command. With none, or when Claude starts the skill
 from a request, take the same choices from what the user asked.
 
 - `mine` (default) or `unclaimed` picks whose Investigations to list. With neither, list mine, then unclaimed.
