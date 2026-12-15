@@ -7,7 +7,7 @@ argument-hint: "<report path> [<report path> ...] [evaluate]"
 # Import a scan into Unizo (W3)
 
 The user has already scanned a repository, with a scanner or by asking the model, and wants those findings in Unizo.
-Unizo, not the agent, then decides which are real Exposures in their environment. **This skill does not scan.** It
+Unizo, not Claude, then decides which are real Exposures in their environment. **This skill does not scan.** It
 takes findings the user already has, maps them to Unizo's import record, and imports them. If the user has no scan
 yet, say so and ask them to run one with the engine of their choice, then come back with the report.
 
@@ -33,8 +33,8 @@ from a request, take the same choices from what the user asked.
 | Step | Tool | Notes |
 |---|---|---|
 | 0. Orient | `get_my_context` | Which import tools this connection has. Decides the full flow or the read-only fallback |
-| 1. Collect | the agent | The report(s) the user names, or findings already in this conversation; the repository identity from `git` |
-| 2. Map | the agent, with a script in the scratchpad | One import record per finding, each with its repeatable check. Secrets become fingerprints here, locally |
+| 1. Collect | Claude | The report(s) the user names, or findings already in this conversation; the repository identity from `git` |
+| 2. Map | Claude, with a script in the scratchpad | One import record per finding, each with its repeatable check. Secrets become fingerprints here, locally |
 | 3. Look first | `evaluate_scan_findings` | A read: is the repository connected, what is already known, eligible or not. Stores nothing |
 | 4. Import | `import_scan_findings` | A write: confirm first. Each finding is verified against the default branch's head |
 | 5. Outcome | `get_scan_import_outcome` | What Unizo made of each finding: seeds an Exposure, recorded with no Exposure, merged, not accepted |
@@ -55,7 +55,7 @@ from a request, take the same choices from what the user asked.
 - **Send what the engine found.** Don't add findings, drop ones you think are wrong, or change a severity. Findings
   the model produced earlier go with engine kind `ai_model`, the model name and version. Model findings are neither
   exhaustive nor repeatable, and Unizo treats them that way.
-- **The agent does not decide what is an Exposure.** Unizo's analysis decides, on the same rules as for a
+- **Claude does not decide what is an Exposure.** Unizo's analysis decides, on the same rules as for a
   connector. Before the outcome, say "found by <engine>", not "exposure". After it, use exactly what
   `get_scan_import_outcome` says.
 - **Never invent the repository.** If Unizo says the repository is not connected, nothing was recorded. Relay what
@@ -78,7 +78,7 @@ from a request, take the same choices from what the user asked.
 
 ### 0. Orient
 First find the Unizo tools (search with ToolSearch if they are deferred). If no Unizo tools can be found at all,
-tell the user the plugin's `unizo` server isn't connected: check that the plugin is enabled (`/plugin`), then open
+tell the user the plugin's `unizo` server isn't connected: open
 `/mcp` → `unizo` (plugin) → **Authenticate** and sign in with their Unizo account, and stop. If `/mcp` shows the
 server failing to connect, say Unizo's MCP endpoint may be unavailable and to contact Unizo support. If the only
 Unizo tools present are `authenticate`/`complete_authentication`, tell the user to sign in from `/mcp` → the Unizo
@@ -172,7 +172,7 @@ Open Source. Anything else: tell the user which formats you take and ask for one
 | **SARIF 2.1.0** (any engine: CodeQL, Snyk Code, Semgrep SARIF output, Checkov, …) | `runs[].tool.driver.name` and `.version` (or `semanticVersion`) | `results[]`: `ruleId`; severity from `properties["security-severity"]` on the rule, else `level`; location `locations[0].physicalLocation.artifactLocation.uri` and `region.startLine`/`endLine`; evidence `message.text`. Class from the rule's `properties.tags` (`security`, `secret`, `vulnerability`, `misconfiguration`/`iac`) or the engine's kind; if it isn't clear, ask the user rather than guess. A CVE or GHSA in the rule id or tags is the identifier, otherwise the rule id |
 | **Gitleaks JSON** | Gitleaks; the report carries no version, so ask (`gitleaks version`) | Class `secret_exposure`; identifier the `RuleID` (scanner rule); location `File`, `StartLine`–`EndLine`; observed-at `Date`; commit `Commit`; fingerprint from `Secret`. Gitleaks' own `Fingerprint` field is commit:file:rule:line, not a value hash: don't send it as the fingerprint |
 | **Semgrep JSON** | Semgrep, top-level `version` | `results[]`: identifier `check_id` (scanner rule), plus any CVE in `extra.metadata`; severity `extra.severity`; location `path`, `start.line`–`end.line`; evidence `extra.message`. Class from `extra.metadata.category` (`security` → vulnerability unless it's a secrets rule, which is `secret_exposure`; there's no secret value to fingerprint without `extra.lines`, so send no check) |
-| **Trivy JSON** | Trivy; version from `Trivy.Version` where present, else ask | Per `Results[]` entry, `Target` is the file or manifest. `Vulnerabilities[]`: class `vulnerability`, identifier `VulnerabilityID` (CVE or GHSA), severity `Severity`, check = manifest `Target` + `PkgName` + `InstalledVersion`. `Misconfigurations[]`: class `misconfiguration`, identifier `ID`, severity `Severity`, check = `Target` + `ID`, lines from `CauseMetadata`. `Secrets[]`: class `secret_exposure`, identifier `RuleID`, lines `StartLine`–`EndLine`, no fingerprint (the value is masked) |
+| **Trivy JSON** | Trivy; version from `Trivy.Version` where present, else ask | Per `Results[]` entry, `Target` is the file or manifest. `Vulnerabilities[]`: class `vulnerability`, identifier `VulnerabilityID` (CVE or GHSA), severity `Severity`, check = manifest `Target` + `PkgID` (package and version as `name@version`; split at the last `@`). If `PkgID` is missing, ask the user which Trivy version produced the report. `Misconfigurations[]`: class `misconfiguration`, identifier `ID`, severity `Severity`, check = `Target` + `ID`, lines from `CauseMetadata`. `Secrets[]`: class `secret_exposure`, identifier `RuleID`, lines `StartLine`–`EndLine`, no fingerprint (the value is masked) |
 | **Snyk Open Source JSON** (Snyk test, JSON output) | Snyk; ask for the CLI version | `vulnerabilities[]`: class `vulnerability`; identifier the first of `identifiers.CVE`, else `identifiers.GHSA`, else `id` (vendor advisory); severity `severity`; check = `displayTargetFile` + `packageName` + `version`. The same issue appears once per dependency path (`from`): send one finding per identifier, package, version and manifest. Snyk Code findings come as SARIF |
 | **Findings in this conversation** | The engine the user names, or `ai_model` with your model name and version | Whatever each finding states. Ask for anything an import record needs that it doesn't have; don't fill it in |
 
@@ -184,8 +184,8 @@ snippet.
 ### 3. Look first
 Call `evaluate_scan_findings` with the same input the import would take. It stores nothing and runs no detection,
 so don't ask first. Report:
-1. **Is the repository connected?** If not: what to connect, exactly as returned (for example Settings → Connectors
-   → GitHub, that organisation, and the build pipeline and container registry so findings can be followed to where
+1. **Is the repository connected?** If not: what to connect, exactly as returned (for example the GitHub connector for
+   that organisation, and the build pipeline and container registry so findings can be followed to where
    the code runs). Nothing can be imported until the user connects it. Stop here and say so.
 2. **Ambiguous** (a fork and its upstream both known): show the candidates and ask the user which one. Re-run with
    the identity of the one they choose (its repository ID).

@@ -29,7 +29,7 @@ from a request, take the same choices from what the user asked.
 | 1. The queue | `find_investigations` | Awaiting review; mine or unclaimed; crown jewel; KEV; highest risk score first, ties soonest SLA |
 | 2. Read it | `get_investigation` + `get_exposure` → more `get_exposure` detail as needed | Is the path still live? Then every plan and action. Reading needs no ownership |
 | 3. Take it | `assign_investigation` | Only once the user decides to work it. Required before re-draft or commit, never before the read |
-| 4. Weigh the plans | (the agent) | Side by side from what `get_investigation` returned; `preview_commit` per candidate if useful |
+| 4. Weigh the plans | (Claude) | Side by side from what `get_investigation` returned; `preview_commit` per candidate if useful |
 | 5. Ask for a different plan | `redraft_plan` → `get_investigation` | Only if none fits. Up to three. Before choosing, not after |
 | 6. Choose | (none) | One plan and its actions. Choosing and committing is one act in Unizo: no separate select write |
 | 7. Check and commit | `preview_commit` → `commit_actions` | That plan, those actions; then commit |
@@ -60,7 +60,7 @@ from a request, take the same choices from what the user asked.
 
 ### 0. Orient
 First find the Unizo tools (search with ToolSearch if they are deferred). If no Unizo tools can be found at all, tell
-the user the plugin's `unizo` server isn't connected: check that the plugin is enabled (`/plugin`), then open `/mcp` →
+the user the plugin's `unizo` server isn't connected: open `/mcp` →
 `unizo` (plugin) → **Authenticate** and sign in with their Unizo account, and stop. If `/mcp` shows the server failing
 to connect, say Unizo's MCP endpoint may be unavailable and to contact Unizo support. If the only Unizo tools present
 are `authenticate`/`complete_authentication`, tell the user to sign in from `/mcp` → the Unizo server →
