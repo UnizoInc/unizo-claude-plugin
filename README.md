@@ -111,3 +111,8 @@ access, and you or they can disconnect one there at any time.
 (browse connectors on claude.ai and pick Unizo), whose tools are named `mcp__claude_ai_Unizo__*`. Use
 one or the other: with both connected, Claude sees two sets of Unizo tools. To keep only the connector, disable the
 plugin's server in `/mcp`.
+
+## Privacy
+
+The plugin sends your requests to Unizo's MCP server. Unizo handles that data under its
+[Privacy Policy](https://unizo.ai/privacy/).
