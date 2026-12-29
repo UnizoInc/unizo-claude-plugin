@@ -1,6 +1,6 @@
 {
   "name": "unizo",
-  "version": "0.6.5",
+  "version": "0.6.6",
   "description": "Unizo toolkit for Claude Code: skills for exposure management workflows and the Unizo remote MCP server.",
   "icon": "./.claude-plugin/icon.png",
   "author": {
@@ -8,6 +8,7 @@
   },
   "homepage": "https://github.com/UnizoInc/unizo-claude-plugin",
   "repository": "https://github.com/UnizoInc/unizo-claude-plugin",
+  "privacyPolicyUrl": "https://unizo.ai/privacy/",
   "license": "UNLICENSED",
   "keywords": [
     "security",
