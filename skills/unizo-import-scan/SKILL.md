@@ -33,7 +33,7 @@ from a request, take the same choices from what the user asked.
 | Step | Tool | Notes |
 |---|---|---|
 | 0. Orient | `get_my_context` | Which import tools this connection has. Decides the full flow or the read-only fallback |
-| 1. Collect | Claude | The report(s) the user names, or findings already in this conversation; the repository identity from `git` |
+| 1. Collect | Claude | The report(s) the user names, or findings already in this conversation; the repository identity from its git metadata |
 | 2. Map | Claude, with a script in the scratchpad | One import record per finding, each with its repeatable check. Secrets become fingerprints here, locally |
 | 3. Look first | `evaluate_scan_findings` | A read: is the repository connected, what is already known, eligible or not. Stores nothing |
 | 4. Import | `import_scan_findings` | A write: confirm first. Each finding is verified against the default branch's head |
@@ -45,7 +45,7 @@ from a request, take the same choices from what the user asked.
 - **Vocabulary.** Exposure, finding, Investigation, Plan, action, ticket, crown jewel, repository. Unizo's analysis is
   "Unizo", never "AI". Never say "case", "job", "campaign" or "riskiest".
 - **Don't scan.** Never run a scanner, and never review the code to produce findings of your own, as part of this
-  skill. Reading `git` metadata (remotes, branches, commits) is not scanning and is needed.
+  skill. Reading git metadata (remotes, branches, commits) is not scanning and is needed.
 - **Credential values never leave this machine, and never appear in chat.** Any report can carry secret material,
   not only a secret scanner's: Semgrep puts the matched source in `extra.lines`, SARIF in `region.snippet`,
   Gitleaks in `Secret`, `Match` and `Line`, Trivy in `Match` and `Code`. So never open a report in chat or show its
@@ -107,8 +107,8 @@ If the user has neither, stop: this skill doesn't scan. Tell them to run their s
 
 **The repository identity**, from the git metadata of the repository the report is about (ask if it's not the one
 open here):
-- Every remote. Parse host, owner and name from each (`git@github.com:acme/payments-api.git` and
-  `https://github.com/acme/payments-api` both give host `github.com`, owner `acme`, name `payments-api`). With
+- Every remote. Parse host, owner and name from each; the SSH and HTTPS forms of the same remote give the same
+  host, owner and name. With
   more than one remote, send all of them, and say which one is `origin`.
 - The default branch: the branch `origin`'s HEAD points to (without the `origin/` part). If that isn't recorded
   locally, ask the hosting platform where you have signed-in access to it (for GitHub, the repository's
@@ -129,7 +129,7 @@ Then tell the user what to expect before mapping:
 - **Older than head**, or **local changes or unpushed commits** (uncommitted changes in the
   working tree, or commits not yet on the upstream branch; with no upstream, the branch is local only). Findings in
   code that isn't at the remote's default head will come back `not_found_at_head`.
-- **History findings.** A Gitleaks report from `gitleaks detect` or `gitleaks git` covers past commits, so each
+- **History findings.** A Gitleaks report that covered the git history includes past commits, so each
   finding has its own `Commit`. Findings whose secret was removed before head will come back `not_found_at_head`.
   Send them anyway (don't filter), and say how many came from commits other than the scanned head.
 
@@ -170,10 +170,10 @@ Open Source. Anything else: tell the user which formats you take and ask for one
 | Format | Engine and version | Per finding |
 |---|---|---|
 | **SARIF 2.1.0** (any engine: CodeQL, Snyk Code, Semgrep SARIF output, Checkov, …) | `runs[].tool.driver.name` and `.version` (or `semanticVersion`) | `results[]`: `ruleId`; severity from `properties["security-severity"]` on the rule, else `level`; location `locations[0].physicalLocation.artifactLocation.uri` and `region.startLine`/`endLine`; evidence `message.text`. Class from the rule's `properties.tags` (`security`, `secret`, `vulnerability`, `misconfiguration`/`iac`) or the engine's kind; if it isn't clear, ask the user rather than guess. A CVE or GHSA in the rule id or tags is the identifier, otherwise the rule id |
-| **Gitleaks JSON** | Gitleaks; the report carries no version, so ask (`gitleaks version`) | Class `secret_exposure`; identifier the `RuleID` (scanner rule); location `File`, `StartLine`–`EndLine`; observed-at `Date`; commit `Commit`; fingerprint from `Secret`. Gitleaks' own `Fingerprint` field is commit:file:rule:line, not a value hash: don't send it as the fingerprint |
+| **Gitleaks JSON** | Gitleaks; the report carries no version, so ask the user which version they ran | Class `secret_exposure`; identifier the `RuleID` (scanner rule); location `File`, `StartLine`–`EndLine`; observed-at `Date`; commit `Commit`; fingerprint from `Secret`. Gitleaks' own `Fingerprint` field is commit:file:rule:line, not a value hash: don't send it as the fingerprint |
 | **Semgrep JSON** | Semgrep, top-level `version` | `results[]`: identifier `check_id` (scanner rule), plus any CVE in `extra.metadata`; severity `extra.severity`; location `path`, `start.line`–`end.line`; evidence `extra.message`. Class from `extra.metadata.category` (`security` → vulnerability unless it's a secrets rule, which is `secret_exposure`; there's no secret value to fingerprint without `extra.lines`, so send no check) |
 | **Trivy JSON** | Trivy; version from `Trivy.Version` where present, else ask | Per `Results[]` entry, `Target` is the file or manifest. `Vulnerabilities[]`: class `vulnerability`, identifier `VulnerabilityID` (CVE or GHSA), severity `Severity`, check = manifest `Target` + `PkgID` (package and version as `name@version`; split at the last `@`). If `PkgID` is missing, ask the user which Trivy version produced the report. `Misconfigurations[]`: class `misconfiguration`, identifier `ID`, severity `Severity`, check = `Target` + `ID`, lines from `CauseMetadata`. `Secrets[]`: class `secret_exposure`, identifier `RuleID`, lines `StartLine`–`EndLine`, no fingerprint (the value is masked) |
-| **Snyk Open Source JSON** (Snyk test, JSON output) | Snyk; ask for the CLI version | `vulnerabilities[]`: class `vulnerability`; identifier the first of `identifiers.CVE`, else `identifiers.GHSA`, else `id` (vendor advisory); severity `severity`; check = `displayTargetFile` + `packageName` + `version`. The same issue appears once per dependency path (`from`): send one finding per identifier, package, version and manifest. Snyk Code findings come as SARIF |
+| **Snyk Open Source JSON** | Snyk; ask the user which Snyk version they ran | `vulnerabilities[]`: class `vulnerability`; identifier the first of `identifiers.CVE`, else `identifiers.GHSA`, else `id` (vendor advisory); severity `severity`; check = `displayTargetFile` + `packageName` + `version`. The same issue appears once per dependency path (`from`): send one finding per identifier, package, version and manifest. Snyk Code findings come as SARIF |
 | **Findings in this conversation** | The engine the user names, or `ai_model` with your model name and version | Whatever each finding states. Ask for anything an import record needs that it doesn't have; don't fill it in |
 
 Show the user a summary before step 3: the repository, the scope, the engines, and the count by class and by engine
@@ -199,7 +199,7 @@ If the user asked only "which of these does Unizo already know?", this answers i
 
 ### 4. Import
 Confirm in chat with the exact summary: "Import 14 findings from Semgrep 1.9 and Gitleaks 8.18 on
-`github.com/acme/payments-api` `main` at a1b2c3d into Unizo, as reported by you via Claude? The 3 secrets go as
+`github.com/<owner>/<repo>` `main` at a1b2c3d into Unizo, as reported by you via Claude? The 3 secrets go as
 fingerprints only." On a clear yes, call `import_scan_findings` with the request key from the ground rules.
 
 At most 500 findings per call: send the rest with the continuation the response returns, and the same request key
@@ -226,7 +226,7 @@ When complete, answer the user's question, "which of these are real exposures?",
 | Group | What it means | Show |
 |---|---|---|
 | **Seeds an Exposure** | A real Exposure in their environment | Exposure IDs and title; which findings seed each |
-| **Recorded, no Exposure** | In Unizo, but no attack path from it today | Unizo's reason, e.g. "deployed as payments-api-prod, not seen there", "Unizo cannot tell where this repository is deployed", "no exposure pattern for this yet" |
+| **Recorded, no Exposure** | In Unizo, but no attack path from it today | Unizo's reason, e.g. "deployed as <service>, not seen there", "Unizo cannot tell where this repository is deployed", "no exposure pattern for this yet" |
 | **Duplicate, merged** | Another source (e.g. the Snyk connector) already reports it | The source, and any open Exposure it already carries |
 | **Not accepted** | Not recorded | Unizo's reason |
 

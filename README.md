@@ -66,7 +66,7 @@ a scanner. The `unizo-import-scan` skill:
 
 | Step | What happens | Changes Unizo? |
 |---|---|---|
-| 1. Collect | Takes the report paths you give (SARIF 2.1.0, or Gitleaks, Semgrep, Trivy or Snyk Open Source JSON), or findings already in the conversation. Reads the repository identity from `git` (all remotes, default branch, GitHub's repository ID via `gh` where available) and the commit scanned, from the report or by asking. Warns when findings won't be at the default branch's head | No |
+| 1. Collect | Takes the report paths you give (SARIF 2.1.0, or Gitleaks, Semgrep, Trivy or Snyk Open Source JSON), or findings already in the conversation. Reads the repository identity from its git metadata (all remotes, default branch, and GitHub's repository ID where available) and the commit scanned, from the report or by asking. Warns when findings won't be at the default branch's head | No |
 | 2. Map | A throwaway script in Claude's scratchpad turns each finding into an import record with a repeatable check: file and fingerprint for a secret (type, prefix, length, SHA-256; **never the value**), manifest, package and version for a dependency, file and rule for a configuration finding. Code snippets and secret fields are dropped; Claude never opens the raw report in chat | No |
 | 3. Look first | `evaluate_scan_findings`: is the repository connected and what around it isn't; per finding eligible, already covered or not eligible | No |
 | 4. Import | `import_scan_findings`, after you agree. Nothing is recorded if the repository isn't connected; Claude says what to connect. Otherwise each finding is verified against the default branch's head | Yes, asks first |
