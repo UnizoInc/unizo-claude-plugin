@@ -180,7 +180,7 @@ choice ("PLAN-02, actions PA-01 and PA-03") before moving on.
    link, `commit_actions` with only the Hard-gate actions returns `requires_approval` and `commitInUnizo`
    without committing anything. Ask first.
 3. **Commit.** Confirm in chat with the exact list ("Commit PA-01 and PA-02 of INV-2214 PLAN-01; tickets go to
-   Jira UC via rule 'Payments'?"). On a clear yes, call `commit_actions(investigation_id, plan_key,
+   Jira UC via rule '<rule name>'?"). On a clear yes, call `commit_actions(investigation_id, plan_key,
    action_keys, confirmed=true)`. Report each action's outcome and ticket reference exactly as returned. If
    ticket creation failed, say the action stays committed and Unizo retries. If the server refuses because no
    plan is selected, report the refusal verbatim and ask the user before calling `select_plan` as a fallback.
