@@ -9,7 +9,7 @@ Claude Code to Unizo's remote MCP endpoint, `https://app.unizo.ai/mcp`. You sign
 | Type | Name | Purpose |
 |---|---|---|
 | Skill | `unizo-review-queue` | W1 end to end: queue → read → take → weigh plans → re-draft (if none fits) → choose → `preview_commit` → `commit_actions`, confirming every write. Run as `/unizo:unizo-review-queue [mine \| unclaimed] [crown] [kev] [INV-id]` |
-| Skill | `unizo-import-scan` | W3 end to end, without scanning: a SARIF, Gitleaks, Semgrep, Trivy or Snyk report → import records with repeatable checks (secrets as fingerprints) → `evaluate_scan_findings` → `import_scan_findings` → `get_scan_import_outcome` → the ordinary flow. Falls back to a read-only cross-check where import isn't deployed. Run as `/unizo:unizo-import-scan <report>... [evaluate]` |
+| Skill | `unizo-import-scan` | W3 end to end, without scanning: a SARIF, Gitleaks, Semgrep, Trivy or Snyk report → import records with repeatable checks (leaked values as fingerprints) → `evaluate_scan_findings` → `import_scan_findings` → `get_scan_import_outcome` → the ordinary flow. Falls back to a read-only cross-check where import isn't deployed. Run as `/unizo:unizo-import-scan <report>... [evaluate]` |
 | MCP server | `unizo` | Remote HTTP server at `https://app.unizo.ai/mcp`, where every Unizo tool lives. See [Connect to Unizo](#connect-to-unizo) |
 
 ## What you can do
@@ -50,8 +50,8 @@ The `unizo-review-queue` skill tells Claude to:
 The `unizo-import-scan` skill adds:
 
 - **No scanning.** It imports reports you already have; it never runs a scanner or reviews code to make findings.
-- **Secrets stay local.** Reports are read only through a script that drops code snippets and secret fields, and a
-  secret goes to Unizo only as a fingerprint. Neither the value nor the line holding it is shown in chat or sent.
+- **Leaked values stay local.** Reports are read only through a script that drops code snippets and leaked values,
+  and a leaked value goes to Unizo only as a fingerprint. Neither the value nor the line holding it is shown in chat or sent.
 - **Send what the engine found.** No added, dropped or re-graded findings; findings from a model are labelled as such.
 - **Your reports are yours.** Claude never edits or deletes a report you point it at, only its own scratchpad files.
 - **Unizo decides what is an Exposure**, and an unconnected repository is never imported under a guessed identity.
@@ -65,7 +65,7 @@ a scanner. The `unizo-import-scan` skill:
 | Step | What happens | Changes Unizo? |
 |---|---|---|
 | 1. Collect | Takes the report paths you give (SARIF 2.1.0, or Gitleaks, Semgrep, Trivy or Snyk Open Source JSON), or findings already in the conversation. Reads the repository identity from its git metadata (all remotes, default branch, and GitHub's repository ID where available) and the commit scanned, from the report or by asking. Warns when findings won't be at the default branch's head | No |
-| 2. Map | A throwaway script in Claude's scratchpad turns each finding into an import record with a repeatable check: file and fingerprint for a secret (type, prefix, length, SHA-256; **never the value**), manifest, package and version for a dependency, file and rule for a configuration finding. Code snippets and secret fields are dropped; Claude never opens the raw report in chat | No |
+| 2. Map | A throwaway script in Claude's scratchpad turns each finding into an import record with a repeatable check: file and fingerprint for a leaked value (type, prefix, length, SHA-256; **never the value**), manifest, package and version for a dependency, file and rule for a configuration finding. Code snippets and leaked values are dropped; Claude never opens the raw report in chat | No |
 | 3. Look first | `evaluate_scan_findings`: is the repository connected and what around it isn't; per finding eligible, already covered or not eligible | No |
 | 4. Import | `import_scan_findings`, after you agree. Nothing is recorded if the repository isn't connected; Claude says what to connect. Otherwise each finding is verified against the default branch's head | Yes, asks first |
 | 5. Outcome | `get_scan_import_outcome`: which findings seed an Exposure, which are recorded with no Exposure and why, which merged with another source, which weren't accepted, and what closes each | No |

@@ -134,7 +134,7 @@ Then tell the user what to expect before mapping:
   Send them anyway (don't filter), and say how many came from commits other than the scanned head.
 
 ### 2. Map
-Write a short script in the scratchpad (Python, in isolated mode) that reads the report(s) and writes the import records
+Write a short script in the scratchpad that reads the report(s) and writes the import records
 to a new JSON file in the scratchpad. The script must:
 - print only counts and the summary fields below, never a field that can hold source or secret material;
 - leave out `extra.lines`, `region.snippet`, `Secret`, `Match`, `Line`, `Code`, and any other code or snippet field;
@@ -157,7 +157,7 @@ you did.
   fixed prefix as the type defines it (e.g. `AKIA`, `ghp_`; no more than the type's documented prefix), its length,
   and the SHA-256 of the exact value, in hex. If the report has masked the value (Trivy does by default), there is
   nothing to fingerprint: send the finding without a check and tell the user it can only close by re-scan.
-- **Dependency:** the manifest or lockfile path, package, and version.
+- **Dependency:** the dependency manifest path, package, and version.
 - **Configuration:** the file and the rule that fired.
 
 A finding with no repeatable check is still sent; Unizo accepts it and marks it as closing only by re-scan.
