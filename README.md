@@ -10,7 +10,7 @@ Claude Code to Unizo's remote MCP endpoint, `https://app.unizo.ai/mcp`. You sign
 |---|---|---|
 | Skill | `unizo-review-queue` | W1 end to end: queue → read → take → weigh plans → re-draft (if none fits) → choose → `preview_commit` → `commit_actions`, confirming every write. Run as `/unizo:unizo-review-queue [mine \| unclaimed] [crown] [kev] [INV-id]` |
 | Skill | `unizo-import-scan` | W3 end to end, without scanning: a SARIF, Gitleaks, Semgrep, Trivy or Snyk report → import records with repeatable checks (secrets as fingerprints) → `evaluate_scan_findings` → `import_scan_findings` → `get_scan_import_outcome` → the ordinary flow. Falls back to a read-only cross-check where import isn't deployed. Run as `/unizo:unizo-import-scan <report>... [evaluate]` |
-| MCP server | `unizo` | Remote HTTP server at `https://app.unizo.ai/mcp`, where every Unizo tool lives. Signs in on first use; tools are named `mcp__plugin_unizo_unizo__*`. See [Connect to Unizo](#connect-to-unizo) |
+| MCP server | `unizo` | Remote HTTP server at `https://app.unizo.ai/mcp`, where every Unizo tool lives. See [Connect to Unizo](#connect-to-unizo) |
 
 ## What you can do
 
@@ -38,7 +38,7 @@ re-drafted, rejected and committed, and what is left for you to do in Unizo.
 The `unizo-review-queue` skill tells Claude to:
 
 - **Ask before every write.** Reads run freely; before any change in Unizo, Claude says exactly what will change and
-  waits for your yes. Claude Code may also ask before each Unizo tool call.
+  waits for your yes.
 - **Preview before committing.** `commit_actions` only after `preview_commit` ran in the last 30 minutes for the same
   Investigation, plan and actions, and again after a plan is rejected or re-drafted or a ticket draft is edited.
 - **Leave Hard gates to people.** A Hard-gate action is never committed over MCP; Claude gives you the Unizo link.
@@ -55,8 +55,6 @@ The `unizo-import-scan` skill adds:
 - **Send what the engine found.** No added, dropped or re-graded findings; findings from a model are labelled as such.
 - **Your reports are yours.** Claude never edits or deletes a report you point it at, only its own scratchpad files.
 - **Unizo decides what is an Exposure**, and an unconnected repository is never imported under a guessed identity.
-
-These are instructions to Claude, not enforced by the plugin.
 
 ### Import a scan into Unizo (W3)
 
@@ -77,11 +75,6 @@ The import tools are in the Unizo tool catalog but not yet deployed on every ser
 says nothing can be imported and offers a read-only cross-check (`find_assets`, `find_exposures`, `find_findings`)
 of what Unizo already knows.
 
-### Sign in
-
-The plugin's `unizo` server signs you in to Unizo the first time you use it, with your organization's Unizo
-account. See [Connect to Unizo](#connect-to-unizo).
-
 ### Known limitations
 
 These come from the Unizo server and the skill works around them:
@@ -96,21 +89,13 @@ These come from the Unizo server and the skill works around them:
 
 ## Connect to Unizo
 
-The plugin declares a remote MCP server, `unizo`, at `https://app.unizo.ai/mcp`. Once the plugin is enabled, `/mcp`
-lists `unizo` from the plugin.
+The plugin's `unizo` server connects to `https://app.unizo.ai/mcp`. The first time you use it, Claude Code opens
+Unizo in your browser; sign in with your organization's Unizo account. Unizo asks you to sign in again every 7 days.
 
-1. Open `/mcp` → `unizo` → **Authenticate** and sign in with your organization's Unizo account. Unizo then shows
-   what Claude Code will be able to do; choose **Authorize**.
-2. Check the connection: ask Claude *"call Unizo get_my_context"*. It returns your user and tenant.
+To check the connection, ask Claude *"call Unizo get_my_context"*. It returns your user and tenant.
 
-Unizo asks a connected app to sign in again every 7 days: `/mcp` → `unizo` → **Authenticate**. The same step grants
-extra access when a tool says it needs it. Your System Admin sees connected apps in Unizo under Users and
-access, and you or they can disconnect one there at any time.
-
-**Directory connector instead.** You can also reach Unizo through the Unizo connector in the Claude directory
-(browse connectors on claude.ai and pick Unizo), whose tools are named `mcp__claude_ai_Unizo__*`. Use
-one or the other: with both connected, Claude sees two sets of Unizo tools. To keep only the connector, disable the
-plugin's server in `/mcp`.
+If you already use the Unizo connector from the Claude directory, use either it or this plugin, not both: with both
+connected, Claude sees two sets of Unizo tools.
 
 ## Privacy
 
