@@ -1,7 +1,7 @@
 {
   "name": "unizo",
-  "version": "0.6.9",
-  "description": "Unizo toolkit for Claude Code: skills for exposure management workflows and the Unizo remote MCP server.",
+  "version": "0.7.0",
+  "description": "Unizo exposure management for Claude Code: work your review queue and import scan findings.",
   "icon": "./.claude-plugin/icon.png",
   "author": {
     "name": "Unizo"
